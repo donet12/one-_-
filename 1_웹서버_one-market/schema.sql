@@ -9,8 +9,8 @@ CREATE TABLE IF NOT EXISTS users (
   pw_salt     TEXT NOT NULL,
   ntfy_topic  TEXT NOT NULL DEFAULT '',
   ntfy_on     INTEGER NOT NULL DEFAULT 1,
-  ntfy_all    INTEGER NOT NULL DEFAULT 0,   -- 대표 전용: 모든 프로필 알림 받기
-  ntfy_remind INTEGER NOT NULL DEFAULT 5,   -- 답장 안 하면 몇 분마다 다시 알림 (0 = 안 함)
+  ntfy_all    INTEGER NOT NULL DEFAULT 0,
+  ntfy_remind INTEGER NOT NULL DEFAULT 5,
   last_remind_at INTEGER NOT NULL DEFAULT 0,
   created_at  INTEGER NOT NULL
 );
@@ -21,13 +21,22 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at INTEGER NOT NULL
 );
 
+-- ✅ 추가: 프록시 그룹 테이블 (1개 IP = 1개 그룹)
+CREATE TABLE IF NOT EXISTS proxy_groups (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT NOT NULL,
+  proxy_url  TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS profiles (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  no         TEXT NOT NULL,                 -- 표시 번호 (예: 1번)
-  name       TEXT NOT NULL DEFAULT '',      -- 당근 닉네임
-  staff_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,  -- 담당 직원
-  token      TEXT NOT NULL DEFAULT '',      -- 당근 연동 꾸러미 (APP1~)
+  no         TEXT NOT NULL,
+  name       TEXT NOT NULL DEFAULT '',
+  staff_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  token      TEXT NOT NULL DEFAULT '',
   proxy      TEXT NOT NULL DEFAULT '',
+  proxy_group_id INTEGER REFERENCES proxy_groups(id),
   state      TEXT NOT NULL DEFAULT 'out' CHECK (state IN ('in','out','sus')),
   auto_bump  INTEGER NOT NULL DEFAULT 0,
   auto_verify INTEGER NOT NULL DEFAULT 0,
