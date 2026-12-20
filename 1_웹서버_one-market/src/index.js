@@ -22,13 +22,11 @@ export default {
     }
   },
 
-  // 크론: 답장 안 한 채팅 다시 알림 + 예약 글 올리기
   async scheduled(_ev, env, ctx) {
     ctx.waitUntil(Promise.all([remindAll(env), runScheduledPosts(env)]));
   },
 };
 
-// 예약된 글 중 시간이 된 것을 올림 (엔진으로 넘김)
 async function runScheduledPosts(env) {
   const due = (await env.DB.prepare(
     `SELECT sp.*, p.no AS profile_no, p.token AS token, p.proxy AS proxy
@@ -47,7 +45,6 @@ async function runScheduledPosts(env) {
         ok = r.ok; note = r.ok ? '올림' : '엔진 응답 ' + r.status;
       } catch { note = '엔진 연결 실패'; }
     } else { note = '개발자 엔진 미연결 — 대기'; }
-    // 엔진이 없으면 pending 유지(엔진 붙으면 올라감), 있으면 결과대로
     if (env.ACTION_HOOK) await env.DB.prepare('UPDATE scheduled_posts SET status = ?, note = ? WHERE id = ?')
       .bind(ok ? 'done' : 'failed', note, sp.id).run();
   }
@@ -62,7 +59,6 @@ async function body(req) {
   try { return await req.json(); } catch { return {}; }
 }
 
-// ---------- 비밀번호 / 세션 ----------
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const randHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
@@ -118,7 +114,6 @@ async function needAdmin(req, env) {
   if (u.role !== 'admin') fail(403, '대표만 할 수 있어요.');
   return u;
 }
-// 개발자 엔진: 쿠키 없이 X-Notify-Key 로 프로필 읽기/저장 (토큰 갱신용)
 function engineKey(req, env) {
   const key = (req.headers.get('x-notify-key') || '').trim();
   const nk = String(env.NOTIFY_KEY || '').replace(/^\uFEFF/, '').trim();
@@ -130,7 +125,6 @@ const publicUser = (u) => ({
   memo: u.memo || '',
 });
 
-// 프로필: 대표는 전체, 직원은 자기 담당만
 async function getProfile(env, user, id) {
   const p = await env.DB.prepare('SELECT * FROM profiles WHERE id = ?').bind(id).first();
   if (!p) fail(404, '프로필이 없어요.');
@@ -140,16 +134,15 @@ async function getProfile(env, user, id) {
 function parseData(s) { try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
 const publicProfile = (p, withToken) => ({
   id: p.id, no: p.no, name: p.name, staff_id: p.staff_id, staff_name: p.staff_name ?? null,
-  state: p.state, proxy: p.proxy, auto_bump: !!p.auto_bump, auto_verify: !!p.auto_verify,
+  state: p.state, proxy: p.proxy, proxy_group_id: p.proxy_group_id, proxy_url: p.proxy_url ?? null,
+  auto_bump: !!p.auto_bump, auto_verify: !!p.auto_verify,
   linked: !!p.token, unread: p.unread ?? 0,
-  // 개발자가 채우는 당근 정보: temp, loc, region, listings[], hoods[], feed[], community[]
   data: parseData(p.data),
   ...(withToken ? { token: p.token } : {}),
 });
 const DATA_KEYS = ['temp', 'loc', 'region', 'listings', 'hoods', 'feed', 'community'];
 
-// ---------- 웹푸시 (ONE 방식 — 홈 화면 앱 알림, 폰 꺼져 있어도 옴) ----------
-// VAPID 키 (이 프로젝트 전용). env 로 덮어쓸 수 있음.
+// ---------- 웹푸시 ----------
 const VAPID_PUBLIC_DEFAULT = 'BMkjaUtkkkODOhiC0wKKbQ2EpaxRAJLsDNm_4VykSlq1OSm9Y7FcqigIuEJUKGiSkDddEmE7XnixSK5ZW-gtUxs';
 const VAPID_PRIVATE_JWK_DEFAULT = { kty: 'EC', crv: 'P-256', x: 'ySNpS2SSQ4M6GILTAoptDYSlrFEAkuwM2b_hXKRKWrU', y: 'OSm9Y7FcqigIuEJUKGiSkDddEmE7XnixSK5ZW-gtUxs', d: 'lSe2PQepYNQ28cqF_TwAApz9wf0mfV1_bonLjiWOM6Y' };
 const vapidPublic = (env) => env.VAPID_PUBLIC || VAPID_PUBLIC_DEFAULT;
@@ -179,7 +172,6 @@ async function encryptPayload(text, p256dhB64, authB64) {
   const rs = new Uint8Array([0, 0, 16, 0]);
   return cat(salt, rs, new Uint8Array([asPub.length]), asPub, ct);
 }
-// 한 구독에게 알림 하나 보냄
 async function sendOnePush(env, sub, payloadObj, signKey) {
   const aud = new URL(sub.endpoint).origin;
   const head = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
@@ -196,7 +188,6 @@ async function sendOnePush(env, sub, payloadObj, signKey) {
   const r = await fetch(sub.endpoint, { method: 'POST', headers, body });
   return r.status;
 }
-// 여러 사용자에게 알림 (각자 등록한 기기로만)
 async function pushToUsers(env, userIds, title, bodyText, url) {
   if (!userIds.length) return { ok: false, why: '받을 사람 없음' };
   const place = userIds.map(() => '?').join(',');
@@ -235,7 +226,6 @@ async function route(req, env, ctx, url) {
   const p = url.pathname;
   let mm;
 
-  // 처음 설치: 대표 아이디 만들기
   if (p === '/api/setup-status' && m === 'GET') {
     const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first();
     return json({ needsSetup: r.n === 0 });
@@ -245,7 +235,6 @@ async function route(req, env, ctx, url) {
     checkUsername(b.username); checkPw(b.password);
     const salt = randHex(16);
     const hash = await hashPw(b.password, salt);
-    // 사용자 0명일 때만 대표 생성 (동시에 두 번 눌러도 하나만)
     const r = await env.DB.prepare(
       `INSERT INTO users (username, name, role, pw_hash, pw_salt, created_at)
        SELECT ?, ?, 'admin', ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM users)`
@@ -255,7 +244,6 @@ async function route(req, env, ctx, url) {
     return json({ ok: true }, 200, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
   }
 
-  // 로그인 / 로그아웃 / 내 정보
   if (p === '/api/login' && m === 'POST') {
     const b = await body(req);
     const u = await env.DB.prepare('SELECT * FROM users WHERE username = ?').bind(b.username || '').first();
@@ -277,7 +265,7 @@ async function route(req, env, ctx, url) {
   }
   if (p === '/api/me/password' && m === 'POST') {
     const u = await needUser(req, env);
-    if (u.role !== 'admin') fail(403, '비밀번호는 대표만 바꿀 수 있어요. 대표에게 말씀해 주세요.');
+    if (u.role !== 'admin') fail(403, '비밀번호는 대표만 바꿀 수 있어요.');
     const b = await body(req);
     if (!safeEq(await hashPw(String(b.current || ''), u.pw_salt), u.pw_hash)) fail(400, '지금 비밀번호가 맞지 않아요.');
     checkPw(b.password);
@@ -286,7 +274,6 @@ async function route(req, env, ctx, url) {
     return json({ ok: true });
   }
 
-  // ---- 웹푸시 (ONE 방식) ----
   if (p === '/api/push/key' && m === 'GET') { await needUser(req, env); return json({ key: vapidPublic(env) }); }
   if (p === '/api/push/subscribe' && m === 'POST') {
     const u = await needUser(req, env);
@@ -306,7 +293,6 @@ async function route(req, env, ctx, url) {
     else await env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?').bind(u.id).run();
     return json({ ok: true });
   }
-  // 내 알림 설정 (다시 알림 간격 · 대표 전체 받기)
   if (p === '/api/me/push' && m === 'PUT') {
     const u = await needUser(req, env);
     const b = await body(req);
@@ -318,11 +304,10 @@ async function route(req, env, ctx, url) {
   if (p === '/api/me/push/test' && m === 'POST') {
     const u = await needUser(req, env);
     const r = await pushToUsers(env, [u.id], 'ONE마켓 테스트', `${u.name || u.username}님, 폰 알림이 잘 와요!`, env.SITE_URL || '/');
-    if (!r.ok) fail(400, '이 기기에 알림이 아직 등록 안 됐어요. "폰 알림 켜기"를 먼저 눌러 주세요. (' + (r.why || '') + ')');
+    if (!r.ok) fail(400, '이 기기에 알림이 아직 등록 안 됐어요. (' + (r.why || '') + ')');
     return json({ ok: true });
   }
 
-  // ---- 직원 관리 (대표 전용) ----
   if (p === '/api/staff' && m === 'GET') {
     await needAdmin(req, env);
     const rows = (await env.DB.prepare(
@@ -357,7 +342,7 @@ async function route(req, env, ctx, url) {
         checkPw(b.password);
         const salt = randHex(16);
         await env.DB.prepare('UPDATE users SET pw_hash = ?, pw_salt = ? WHERE id = ?').bind(await hashPw(b.password, salt), salt, id).run();
-        await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id).run(); // 비번 바꾸면 기존 로그인 끊기
+        await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id).run();
       }
       return json({ ok: true });
     }
@@ -372,33 +357,70 @@ async function route(req, env, ctx, url) {
     }
   }
 
-  // ---- 프로필 (연동 계정) ----
+  // ✅ 수정됨: 프로필 목록 조회 시 프록시 그룹 정보 포함
   if (p === '/api/profiles' && m === 'GET') {
-    const eng = engineKey(req, env);               // 엔진: 전체 프로필+토큰 읽기 (갱신용)
+    const eng = engineKey(req, env);
     const u = eng ? { role: 'admin', id: 0 } : await needUser(req, env);
-    const sql = `SELECT p.*, s.name AS staff_name,
+    const sql = `SELECT p.*, s.name AS staff_name, pg.proxy_url AS proxy_url,
                    (SELECT COUNT(*) FROM notis n WHERE n.profile_id = p.id AND n.replied = 0 AND n.me = 0) AS unread
-                 FROM profiles p LEFT JOIN users s ON s.id = p.staff_id
+                 FROM profiles p 
+                 LEFT JOIN users s ON s.id = p.staff_id 
+                 LEFT JOIN proxy_groups pg ON pg.id = p.proxy_group_id
                  ${u.role === 'admin' ? '' : 'WHERE p.staff_id = ?'}
                  ORDER BY p.id`;
     const st = env.DB.prepare(sql);
     const rows = (await (u.role === 'admin' ? st : st.bind(u.id)).all()).results;
     return json({ profiles: rows.map((r) => publicProfile(r, eng)) });
   }
+  
+  // ✅ 수정됨: 프로필 생성 시 자동 프록시 그룹 할당 (1 IP당 3계정)
   if (p === '/api/profiles' && m === 'POST') {
     await needAdmin(req, env);
     const b = await body(req);
+    
+    // 1 IP당 3개 계정 제한: 계정이 3개 미만인 프록시 그룹 찾기
+    let group = await env.DB.prepare(`
+      SELECT pg.id, COUNT(p.id) as count 
+      FROM proxy_groups pg 
+      LEFT JOIN profiles p ON p.proxy_group_id = pg.id 
+      GROUP BY pg.id 
+      HAVING count < 3 
+      ORDER BY count ASC 
+      LIMIT 1
+    `).first();
+
+    let proxy_group_id = null;
+    if (group) {
+      proxy_group_id = group.id;
+    } else {
+      // 3개 미만인 그룹이 없으면 새 그룹 생성
+      const newGroup = await env.DB.prepare(`
+        INSERT INTO proxy_groups (name, proxy_url, created_at) 
+        VALUES (?, '', ?)
+      `).bind(`Group-${Date.now()}`, now()).run();
+      proxy_group_id = newGroup.meta.last_row_id;
+    }
+
     const last = await env.DB.prepare('SELECT COUNT(*) AS n FROM profiles').first();
     const no = String(b.no || `${last.n + 1}번`).slice(0, 20);
-    const r = await env.DB.prepare('INSERT INTO profiles (no, staff_id, created_at) VALUES (?,?,?)')
-      .bind(no, b.staff_id || null, now()).run();
-    return json({ ok: true, id: r.meta.last_row_id });
+    
+    const r = await env.DB.prepare(`
+      INSERT INTO profiles (no, staff_id, proxy_group_id, created_at) 
+      VALUES (?, ?, ?, ?)
+    `).bind(no, b.staff_id || null, proxy_group_id, now()).run();
+    
+    return json({ ok: true, id: r.meta.last_row_id, proxy_group_id });
   }
+  
   if ((mm = p.match(/^\/api\/profiles\/(\d+)$/))) {
-    const eng = engineKey(req, env);               // 엔진: 쿠키 없이 토큰 읽기/저장
+    const eng = engineKey(req, env);
     const u = eng ? { role: 'admin', id: 0 } : await needUser(req, env);
     const prof = await getProfile(env, u, +mm[1]);
-    if (m === 'GET') return json({ profile: publicProfile(prof, true) });
+    if (m === 'GET') {
+      // ✅ 프록시 그룹 URL도 함께 반환
+      const pg = await env.DB.prepare('SELECT proxy_url FROM proxy_groups WHERE id = ?').bind(prof.proxy_group_id).first();
+      return json({ profile: { ...publicProfile(prof, true), proxy_url: pg?.proxy_url || null } });
+    }
     if (m === 'PATCH') {
       const b = await body(req);
       const sets = [], vals = [];
@@ -407,6 +429,7 @@ async function route(req, env, ctx, url) {
       if (b.state !== undefined && ['in', 'out', 'sus'].includes(b.state)) put('state', b.state);
       if (b.name !== undefined) put('name', String(b.name).slice(0, 40));
       if (b.proxy !== undefined) put('proxy', String(b.proxy).slice(0, 200));
+      if (b.proxy_group_id !== undefined) put('proxy_group_id', b.proxy_group_id);
       if (b.auto_bump !== undefined) put('auto_bump', b.auto_bump ? 1 : 0);
       if (b.auto_verify !== undefined) put('auto_verify', b.auto_verify ? 1 : 0);
       if (b.data && typeof b.data === 'object') {
@@ -431,9 +454,6 @@ async function route(req, env, ctx, url) {
     }
   }
 
-  // ---- 프로필 동작 (글 올리기·끌올·삭제·동네인증 등) ----
-  // 담당자/대표가 누르면 여기로 옴 → 개발자 엔진(ACTION_HOOK)으로 넘김.
-  // 엔진이 붙기 전에는 forwarded:false 로 돌아오고, 화면이 "개발자 연결 후"라고 알려 줌.
   if ((mm = p.match(/^\/api\/profiles\/(\d+)\/action$/)) && m === 'POST') {
     const u = await needUser(req, env);
     const prof = await getProfile(env, u, +mm[1]);
@@ -459,7 +479,6 @@ async function route(req, env, ctx, url) {
     return json({ ok: true, forwarded, result, why });
   }
 
-  // ---- 예약 업로드 ----
   if (p === '/api/scheduled' && m === 'GET') {
     const u = await needUser(req, env);
     const rows = (await env.DB.prepare(
@@ -473,14 +492,13 @@ async function route(req, env, ctx, url) {
   if (p === '/api/scheduled' && m === 'POST') {
     const u = await needUser(req, env);
     const b = await body(req);
-    const runAt = b.run_at ? Number(b.run_at) : 0;      // 0 = 지금 바로
-    // items: 프로필마다 다른 글 [{profile_id, params}] / 없으면 profile_ids + 공통 params
+    const runAt = b.run_at ? Number(b.run_at) : 0;
     const items = Array.isArray(b.items) && b.items.length
       ? b.items.map((it) => ({ id: +it.profile_id, params: it.params || {} }))
       : (Array.isArray(b.profile_ids) ? b.profile_ids : [b.profile_id]).map((id) => ({ id: +id, params: b.params || {} }));
     let n = 0, immediate = 0;
     for (const it of items) {
-      const prof = await getProfile(env, u, it.id);      // 권한 확인
+      const prof = await getProfile(env, u, it.id);
       const payload = JSON.stringify(it.params);
       if (payload.length > 500000) fail(400, '글이 너무 커요.');
       if (runAt && runAt > now()) {
@@ -504,7 +522,6 @@ async function route(req, env, ctx, url) {
     return json({ ok: true });
   }
 
-  // ---- 시스템 알림 받기 (엔진이 미노출·정지·로그아웃 등을 보고) ----
   if (p === '/api/alert' && m === 'POST') {
     const key = req.headers.get('x-notify-key') || '';
     const nk = String(env.NOTIFY_KEY || '').replace(/^\uFEFF/, '').trim();
@@ -517,15 +534,12 @@ async function route(req, env, ctx, url) {
     const type = String(b.type || '알림').slice(0, 40), msg = String(b.msg || '').slice(0, 500);
     await env.DB.prepare('INSERT INTO notis (profile_id, kind, alert_type, from_name, msg, created_at) VALUES (?, \'alert\', ?, ?, ?, ?)')
       .bind(prof.id, type, type, msg, now()).run();
-    // 정지/로그아웃 알림은 프로필 상태도 바꿔 줌
     if (type.includes('정지')) await env.DB.prepare(`UPDATE profiles SET state = 'sus' WHERE id = ?`).bind(prof.id).run();
     else if (type.includes('로그아웃')) await env.DB.prepare(`UPDATE profiles SET state = 'out' WHERE id = ?`).bind(prof.id).run();
-    // 폰 알림도 보냄
     const targets = (await env.DB.prepare(`SELECT id FROM users WHERE ntfy_on = 1 AND (id = ? OR (role = 'admin' AND ntfy_all = 1))`).bind(prof.staff_id ?? -1).all()).results;
     ctx.waitUntil(pushToUsers(env, targets.map((t) => t.id), `[${prof.no}] ${type}`, msg, env.SITE_URL || '/'));
     return json({ ok: true });
   }
-  // 알림 목록 (시스템 알림)
   if (p === '/api/alerts' && m === 'GET') {
     const u = await needUser(req, env);
     const rows = (await env.DB.prepare(
@@ -551,7 +565,6 @@ async function route(req, env, ctx, url) {
     return json({ ok: true });
   }
 
-  // ---- 메모 (사람마다) ----
   if (p === '/api/me/memo' && m === 'PUT') {
     const u = await needUser(req, env);
     const b = await body(req);
@@ -559,7 +572,6 @@ async function route(req, env, ctx, url) {
     return json({ ok: true });
   }
 
-  // ---- AI 연동 (공용 키, 대표만 바꿈 / 키 값은 절대 안 내려줌) ----
   if (p === '/api/settings/ai') {
     const u = await needUser(req, env);
     if (m === 'GET') {
@@ -576,7 +588,6 @@ async function route(req, env, ctx, url) {
     }
   }
 
-  // ---- 채팅 (알림으로 들어온 말 + 내가 보낸 말) ----
   if (p === '/api/chats' && m === 'GET') {
     const u = await needUser(req, env);
     const rows = (await env.DB.prepare(
@@ -616,16 +627,14 @@ async function route(req, env, ctx, url) {
     const b = await body(req);
     const prof = await getProfile(env, u, +b.profile_id);
     const to = String(b.to || '').slice(0, 40), text = String(b.text || '').trim().slice(0, 1000);
-    const photo = typeof b.photo === 'string' ? b.photo : '';   // dataURL(base64 jpeg) — 있으면 사진 전송
+    const photo = typeof b.photo === 'string' ? b.photo : '';
     const isPhoto = !!photo;
     if (!text && !isPhoto) fail(400, '보낼 내용이 없어요.');
-    // 사진은 용량이 커서 DB엔 저장하지 않고 표시용 말머리만 기록, 실제 이미지는 엔진으로 넘김
     const shown = isPhoto ? (text ? '📷 사진 · ' + text : '📷 사진') : text;
     await env.DB.batch([
       env.DB.prepare('INSERT INTO notis (profile_id, from_name, msg, me, replied, created_at) VALUES (?,?,?,1,1,?)').bind(prof.id, to, shown, now()),
       env.DB.prepare('UPDATE notis SET replied = 1 WHERE profile_id = ? AND from_name = ?').bind(prof.id, to),
     ]);
-    // 실제 당근 전송은 개발자 연결 후 (env.SEND_HOOK 이 있으면 그쪽으로 넘김)
     let delivered = false;
     if (env.SEND_HOOK) {
       try {
@@ -639,7 +648,6 @@ async function route(req, env, ctx, url) {
     return json({ ok: true, delivered, photo: isPhoto });
   }
 
-  // ---- 알림 목록 ----
   if (p === '/api/notis' && m === 'GET') {
     const u = await needUser(req, env);
     const rows = (await env.DB.prepare(
@@ -656,7 +664,6 @@ async function route(req, env, ctx, url) {
     return json({ ok: true });
   }
 
-  // ---- 개발자 연결 지점: 새 채팅 알림 ----
   if (p === '/api/notify' && m === 'POST') {
     const key = req.headers.get('x-notify-key') || '';
     const nk = String(env.NOTIFY_KEY || '').replace(/^\uFEFF/, '').trim();
@@ -669,13 +676,71 @@ async function route(req, env, ctx, url) {
     const from = String(b.from || '').slice(0, 40), msg = String(b.msg || '').slice(0, 500);
     await env.DB.prepare('INSERT INTO notis (profile_id, from_name, msg, created_at) VALUES (?,?,?,?)')
       .bind(prof.id, from, msg, now()).run();
-
-    // 받을 사람: 담당 직원 + 전체 알림 켠 대표
     const targets = (await env.DB.prepare(
       `SELECT id FROM users WHERE ntfy_on = 1 AND (id = ? OR (role = 'admin' AND ntfy_all = 1))`
     ).bind(prof.staff_id ?? -1).all()).results;
     ctx.waitUntil(pushToUsers(env, targets.map((t) => t.id), `당근 새 채팅 [${prof.no}]`, `${from}: ${msg}`, env.SITE_URL || '/'));
     return json({ ok: true, sent_to: targets.length });
+  }
+
+  // ✅ 추가: 프록시 그룹 관리 API (대표 전용)
+  if (p === '/api/proxy-groups' && m === 'GET') {
+    await needAdmin(req, env);
+    const rows = (await env.DB.prepare(`
+      SELECT pg.*, COUNT(p.id) as account_count
+      FROM proxy_groups pg
+      LEFT JOIN profiles p ON p.proxy_group_id = pg.id
+      GROUP BY pg.id
+      ORDER BY pg.id
+    `).all()).results;
+    return json({ groups: rows });
+  }
+  if (p === '/api/proxy-groups' && m === 'POST') {
+    await needAdmin(req, env);
+    const b = await body(req);
+    const r = await env.DB.prepare(`
+      INSERT INTO proxy_groups (name, proxy_url, created_at) 
+      VALUES (?, ?, ?)
+    `).bind(String(b.name || '').slice(0, 40), String(b.proxy_url || '').slice(0, 500), now()).run();
+    return json({ ok: true, id: r.meta.last_row_id });
+  }
+  if ((mm = p.match(/^\/api\/proxy-groups\/(\d+)$/))) {
+    await needAdmin(req, env);
+    const id = +mm[1];
+    if (m === 'PATCH') {
+      const b = await body(req);
+      if (b.proxy_url !== undefined) {
+        await env.DB.prepare('UPDATE proxy_groups SET proxy_url = ? WHERE id = ?')
+          .bind(String(b.proxy_url || '').slice(0, 500), id).run();
+      }
+      if (b.name !== undefined) {
+        await env.DB.prepare('UPDATE proxy_groups SET name = ? WHERE id = ?')
+          .bind(String(b.name || '').slice(0, 40), id).run();
+      }
+      return json({ ok: true });
+    }
+    if (m === 'DELETE') {
+      const count = await env.DB.prepare('SELECT COUNT(*) as n FROM profiles WHERE proxy_group_id = ?').bind(id).first();
+      if (count.n > 0) fail(400, '이 그룹에 연결된 계정이 있어요. 먼저 계정을 다른 그룹으로 옮겨 주세요.');
+      await env.DB.prepare('DELETE FROM proxy_groups WHERE id = ?').bind(id).run();
+      return json({ ok: true });
+    }
+  }
+
+  // ✅ 추가: 테스트용 랜덤 지연 시뮬레이션
+  if (p === '/api/test-action' && m === 'POST') {
+    const u = await needUser(req, env);
+    const b = await body(req);
+    const prof = await getProfile(env, u, +b.profile_id);
+    const pg = await env.DB.prepare('SELECT * FROM proxy_groups WHERE id = ?').bind(prof.proxy_group_id).first();
+    const delay = Math.floor(Math.random() * (10000 - 3000 + 1)) + 3000;
+    return json({ 
+      ok: true, 
+      message: `${prof.no}(${prof.name || '이름없음'}) 작업 준비`,
+      proxy_group_id: prof.proxy_group_id,
+      proxy_url: pg?.proxy_url || '미설정',
+      simulated_delay_ms: delay
+    });
   }
 
   fail(404, '없는 주소예요.');
