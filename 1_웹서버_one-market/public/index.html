@@ -1,0 +1,1670 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ONE마켓 연동</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#ff7a00">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ONE마켓">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+  :root{--orange:#ff7a00;--orange-d:#e86f00;--bg:#f5f6f8;--card:#ffffff;--line:#e7e9ee;--text:#1b1d22;--muted:#8a8f99;--blue:#2b6cff;}
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--text);}
+  button,input,select,textarea{font-family:inherit;}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;}
+  .pad{padding:18px;}
+  .pad h3{margin:0 0 4px;font-size:15px;}
+  .desc{margin:0 0 12px;font-size:13px;color:var(--muted);}
+  .row{display:flex;gap:8px;flex-wrap:wrap;}
+  .row input,.row select{flex:1;min-width:120px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;font-size:14px;background:#fff;}
+  .btn{background:var(--orange);color:#fff;border:none;border-radius:10px;padding:10px 18px;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap;}
+  .btn:hover{background:var(--orange-d);}
+  .btn.ghost{background:#fff;color:var(--muted);border:1px solid var(--line);}
+  .btn.ghost:hover{color:var(--text);}
+  .btn.sm{padding:6px 11px;font-size:12px;font-weight:600;}
+  .btn.red{background:#fff;color:#e5484d;border:1px solid #f3c2c4;}
+  .status{margin-top:10px;font-size:13px;min-height:1em;}
+  .status.ok{color:#17a34a;}.status.err{color:#e5484d;}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5;}
+  .empty{color:var(--muted);font-size:14px;}
+  label.f{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;}
+  .hidden{display:none !important;}
+  /* 로그인 */
+  .auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+  .auth .panel{width:100%;max-width:380px;padding:26px;}
+  .auth h2{margin:0 0 4px;font-size:20px;}
+  .auth input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:15px;margin-top:10px;}
+  .auth .btn{width:100%;margin-top:16px;padding:12px;}
+  .logo{font-weight:800;font-size:22px;color:var(--orange);margin-bottom:14px;}
+  /* 레일 */
+  .shell{display:flex;min-height:100vh;}
+  .rail{width:78px;flex:none;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;padding:12px 6px;position:sticky;top:0;align-self:flex-start;height:100vh;}
+  .rail-btn{border:none;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px;border-radius:12px;color:var(--muted);font-size:11px;font-weight:600;position:relative;}
+  .rail-btn:hover{background:#f6f8fc;}
+  .rail-btn.on{background:#eef4ff;color:var(--blue);}
+  .rail-btn .ic{font-size:18px;}
+  .rail-btn .dot{position:absolute;top:6px;right:10px;background:var(--orange);color:#fff;font-size:10px;border-radius:8px;padding:0 5px;}
+  .rail-sub{display:flex;flex-direction:column;gap:2px;padding:2px 0 4px;}
+  .rail-sub-btn{border:none;background:none;cursor:pointer;color:var(--muted);font-size:10.5px;font-weight:600;padding:6px 2px;border-radius:8px;}
+  .rail-sub-btn:hover{background:#f6f8fc;}
+  .rail-sub-btn.on{color:var(--blue);background:#eef4ff;}
+  .rail-me{margin-top:auto;text-align:center;font-size:11px;color:var(--muted);padding:8px 2px;border-top:1px solid var(--line);}
+  .rail-me b{display:block;color:var(--text);font-size:12px;word-break:break-all;}
+  .rail-me button{margin-top:6px;border:none;background:none;color:var(--muted);font-size:11px;cursor:pointer;text-decoration:underline;}
+  .views{flex:1;min-width:0;}
+  .page{max-width:920px;margin:0 auto;padding:24px 16px;}
+  .page-head{display:flex;align-items:baseline;gap:10px;margin-bottom:16px;flex-wrap:wrap;}
+  .page-head b{font-size:20px;}
+  .page-sub{font-size:12.5px;color:var(--muted);}
+  /* 대시보드 3칸 */
+  .wrap{max-width:1500px;margin:0 auto;padding:16px;display:grid;grid-template-columns:300px 360px minmax(0,1fr);gap:16px;align-items:start;}
+  @media (max-width:1180px){.wrap{grid-template-columns:300px minmax(0,1fr);}.feedcol{grid-column:2;grid-row:2}}
+  @media (max-width:860px){.wrap{grid-template-columns:1fr;}.feedcol{grid-column:auto;grid-row:auto}.shell{flex-direction:column}.rail{width:100%;height:auto;flex-direction:row;position:static;overflow-x:auto}.rail-me{margin:0 0 0 auto;border:0}.phone{margin:0 auto}}
+  .profiles{padding:14px;}
+  .pf-title{font-size:15px;font-weight:700;margin-bottom:8px;}
+  .pf-stats{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin-bottom:12px;}
+  .pf-stats b{color:var(--text);} .pf-stats b.g{color:#17a34a;} .pf-stats b.muted{color:#b9bdc6;}
+  .pf-search{display:flex;gap:8px;margin-bottom:10px;}
+  .pf-search input{flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;background:#fafbfc;}
+  .pf-edit{width:40px;border:1px solid var(--line);background:#fff;border-radius:10px;cursor:pointer;font-size:15px;}
+  .pf-edit.on{background:#fff4e9;border-color:var(--orange);}
+  .pf-row{display:flex;align-items:center;gap:6px 8px;padding:10px;border-radius:10px;cursor:pointer;flex-wrap:wrap;}
+  .pf-row:hover{background:#f6f8fc;} .pf-row.on{background:#eef4ff;}
+  .pf-dot{width:8px;height:8px;border-radius:50%;flex:none;background:#cdd2db;}
+  .pf-dot.in{background:#22c55e;} .pf-dot.sus{background:#e5484d;}
+  .pf-no{font-weight:700;font-size:13px;white-space:nowrap;} .pf-row.on .pf-no{color:var(--blue);}
+  .pf-name{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pf-meta{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11.5px;white-space:nowrap;flex-wrap:wrap;justify-content:flex-end;}
+  .pf-temp{color:#e5484d;font-weight:600;} .pf-temp.hot{color:#f97316;}
+  .pf-sell{color:var(--blue);}
+  .pf-px{color:var(--blue);background:#eef4ff;padding:1px 6px;border-radius:5px;}
+  .pf-staff{color:var(--muted);background:#f1f3f7;padding:1px 6px;border-radius:5px;}
+  .pf-link{color:var(--muted);background:#f1f3f7;padding:1px 6px;border-radius:5px;}
+  .pf-unread{background:var(--orange);color:#fff;border-radius:9px;padding:0 6px;font-weight:700;}
+  .pf-del{color:#c2c6cf;font-size:17px;line-height:1;padding:0 2px;cursor:pointer;border:none;background:none;}
+  .pf-del:hover{color:#e5484d;}
+  .pf-add{width:100%;margin-top:8px;padding:10px;border:1px dashed var(--line);background:#fff;border-radius:10px;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;}
+  .pf-add:hover{color:var(--orange-d);border-color:var(--orange);}
+  /* 홈 피드 폰 */
+  .feedhead{font-size:12px;color:var(--muted);margin-bottom:8px;}
+  .phone{width:360px;max-width:100%;background:#fff;border:10px solid #111;border-radius:40px;overflow:hidden;min-height:560px;}
+  .phone-inner{padding:14px 14px 24px;max-height:760px;overflow:auto;}
+  .ph-loc{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;margin-bottom:10px;}
+  .ph-refresh{margin-left:auto;font-size:11px;color:var(--blue);font-weight:600;cursor:pointer;border:none;background:none;}
+  .search{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fafbfc;font-size:14px;margin-bottom:14px;}
+  .feed-empty{color:var(--muted);text-align:center;padding:40px 0;font-size:14px;}
+  .feed-item{display:flex;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line);}
+  .feed-img{width:64px;height:64px;border-radius:10px;background:#eef0f4;flex:none;display:flex;align-items:center;justify-content:center;color:#c2c6cf;overflow:hidden;}
+  .feed-img img{width:100%;height:100%;object-fit:cover;}
+  /* 상세 */
+  .detail{display:flex;flex-direction:column;gap:14px;min-width:0;}
+  .topbar{display:flex;justify-content:flex-end;gap:20px;flex-wrap:wrap;}
+  .tgl{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer;}
+  .topbar .tgl{font-size:12px;color:var(--muted);}
+  .tgl input{position:absolute;opacity:0;width:0;height:0;}
+  .tgl .sw{width:38px;height:22px;background:#d7dbe2;border-radius:12px;position:relative;transition:.15s;flex:none;}
+  .tgl .sw::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;background:#fff;border-radius:50%;transition:.15s;}
+  .tgl input:checked + .sw{background:var(--orange);}
+  .tgl input:checked + .sw::after{transform:translateX(16px);}
+  .tgl input:focus-visible + .sw{outline:2px solid var(--blue);outline-offset:2px;}
+  .qm{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:#e7e9ee;color:#8a8f99;font-size:10px;cursor:help;}
+  .d-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .d-no{font-weight:800;font-size:16px;}
+  .d-nick{font-weight:600;}
+  .d-temp{color:#e5484d;font-weight:600;font-size:13px;}
+  .d-on{color:#17a34a;font-size:12.5px;font-weight:600;} .d-off{color:#b9bdc6;font-size:12.5px;font-weight:600;}
+  .d-link{background:none;border:none;color:var(--blue);font-size:12px;cursor:pointer;}
+  .d-link.red{color:#e5484d;}
+  .d-loc{font-size:12.5px;color:var(--muted);margin-top:8px;}
+  .d-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  .d-btns .btn{padding:9px 13px;font-size:12.5px;}
+  .d-sec{font-weight:700;font-size:15px;margin-top:20px;}
+  .d-grid{display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px 12px;align-items:center;margin-top:12px;font-size:13px;}
+  .d-grid .k{color:var(--muted);}
+  .d-grid input,.d-grid select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fafbfc;}
+  .sale{display:flex;gap:14px;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;flex-wrap:wrap;}
+  .sale-img{width:150px;height:150px;border-radius:10px;background:#eef0f4;flex:none;display:flex;align-items:center;justify-content:center;font-size:36px;color:#c2c6cf;overflow:hidden;}
+  .sale-img img{width:100%;height:100%;object-fit:cover;}
+  .sale-b{flex:1;min-width:160px;}
+  .sale-t{font-weight:600;font-size:14px;}
+  .sale-p{font-weight:800;font-size:16px;margin:4px 0;}
+  .sale-meta{font-size:12px;color:var(--muted);line-height:1.7;}
+  .sale-view{color:var(--blue);font-size:12.5px;cursor:pointer;margin-top:6px;display:inline-block;border:none;background:none;padding:0;}
+  .sale-btns{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;}
+  .sale-btns button{font-size:12px;padding:6px 11px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;color:var(--muted);}
+  .sale-btns button:hover{color:var(--text);}
+  details.tools summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:600;padding:6px 0;}
+  .mk textarea,.mk input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;resize:vertical;word-break:break-all;}
+  .mrow{display:flex;gap:10px;flex-wrap:wrap;}.mrow>div{flex:1;min-width:140px;}
+  #mResult{background:#0f1115;color:#9fe6b4;border-color:#0f1115;}
+  .kind{display:inline-block;background:#fff4e9;color:var(--orange-d);font-weight:700;font-size:13px;padding:6px 12px;border-radius:20px;margin:12px 0;}
+  .exptbl{width:100%;border-collapse:collapse;font-size:13px;}
+  .exptbl td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
+  .exptbl td.k{color:var(--muted);width:110px;white-space:nowrap;}
+  .exptbl td.val{word-break:break-all;}
+  .badge{display:inline-block;background:#eafaf0;color:#17a34a;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;margin-right:6px;}
+  .raw summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:12px;}
+  .raw pre{background:#0f1115;color:#d7dae0;padding:12px;border-radius:10px;overflow:auto;font-size:12px;max-height:260px;}
+  .d-proxy{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;}
+  .d-proxy input{flex:1;min-width:160px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fafbfc;}
+  .d-proxy-s{font-size:11.5px;white-space:nowrap;color:#b9bdc6;}
+  .d-proxy-s.on{color:var(--blue);}
+  /* 모달 / 토스트 */
+  .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;align-items:center;justify-content:center;padding:20px;}
+  .modal.show{display:flex;}
+  .modal-card{background:#fff;border-radius:16px;padding:22px;max-width:560px;width:100%;max-height:85vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.2);}
+  .modal-title{font-weight:700;font-size:18px;margin-bottom:6px;}
+  .modal-note{font-size:12px;color:var(--muted);margin-top:16px;line-height:1.6;}
+  .modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+  .hood{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:10px;}
+  .hood-top{display:flex;align-items:center;gap:8px;}
+  .hood-name{font-weight:700;}
+  .hood-ok{color:#17a34a;font-size:12px;}
+  .hood-btns{display:flex;gap:6px;margin-top:10px;}
+  .hood-btns button{font-size:12px;padding:6px 11px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;color:var(--muted);}
+  .hood-label{font-size:12px;color:var(--muted);margin-top:14px;}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1b1d22;color:#fff;padding:11px 18px;border-radius:12px;font-size:13.5px;z-index:80;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center;}
+  .toast.show{opacity:1;}
+  /* 채팅 */
+  .chat{display:grid;grid-template-columns:330px minmax(0,1fr) 300px;height:100vh;background:var(--bg);}
+  @media(max-width:1100px){.chat{grid-template-columns:300px minmax(0,1fr);}.chatside{display:none}}
+  @media(max-width:860px){.chat{grid-template-columns:minmax(0,1fr);height:auto;}.chatroom{height:80vh}.chatlist{min-width:0;}}
+  .chatlist{background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;}
+  .cl-head{display:flex;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid var(--line);}
+  .cl-head b{font-size:16px;}
+  .cl-mute{color:#c2c6cf;cursor:pointer;border:none;background:none;font-size:15px;}
+  .cl-mute.on{color:var(--orange);}
+  .cl-search{margin:12px 16px 8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;background:#fafbfc;}
+  .cl-chips{display:flex;gap:6px;padding:0 16px 10px;flex-wrap:wrap;}
+  .up-pick{margin-bottom:16px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#fafbfc;}
+  .up-pick .pk-h{font-size:13px;font-weight:700;margin-bottom:10px;}
+  .up-pick .pk-chips{display:flex;gap:8px;flex-wrap:wrap;}
+  .up-pick .pk{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:8px 13px;border-radius:18px;background:#eef1f5;color:var(--muted);cursor:pointer;border:none;}
+  .up-pick .pk.on{background:var(--orange);color:#fff;}
+  .up-pick .pk .dot{width:7px;height:7px;border-radius:50%;background:#cdd2db;}
+  .up-pick .pk .dot.in{background:#22c55e;}
+  .up-pick .pk-lock{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .up-pick .pk-lock .lk{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:700;background:#fff3e9;color:#c15600;padding:8px 14px;border-radius:18px;}
+  .cl-accts{display:flex;gap:8px;padding:12px 16px 8px;overflow-x:auto;min-width:0;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+  .cl-accts::-webkit-scrollbar{display:none;}
+  .acct{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:68px;padding:8px 12px;border-radius:14px;background:#f4f5f8;color:#3a3d47;cursor:pointer;border:2px solid transparent;white-space:nowrap;}
+  .acct .a-top{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:700;line-height:1;}
+  .acct .a-sub{font-size:11px;color:#9aa0ad;line-height:1;}
+  .acct.on{background:#fff2ea;border-color:#ff7a00;}
+  .acct.on .a-sub{color:#c15600;}
+  .acct.all.on{background:#eaf1ff;border-color:#3b82f6;color:#1d4ed8;}
+  .acct.all.on .a-sub{color:#2563eb;}
+  .acct.off{background:#fafbfc;color:#aab0bb;cursor:default;}
+  .acct .ab{background:var(--orange);color:#fff;border-radius:9px;padding:0 5px;font-size:11px;font-weight:700;line-height:16px;min-width:8px;text-align:center;}
+  .acct .dot{width:8px;height:8px;border-radius:50%;background:#cdd2db;flex:none;}
+  .acct .dot.in{background:#22c55e;}
+  .chip{font-size:12px;padding:5px 10px;border-radius:16px;background:#f1f3f7;color:var(--muted);cursor:pointer;border:none;}
+  .chip.on{background:#1b1d22;color:#fff;}
+  .cl-list{flex:1;overflow:auto;}
+  .ci{display:flex;gap:10px;padding:12px 16px;border-bottom:1px solid #f1f3f7;cursor:pointer;align-items:flex-start;}
+  .ci:hover{background:#f9fafc;} .ci.on{background:#eef4ff;}
+  .ci-av{width:40px;height:40px;border-radius:50%;background:#eef0f4;flex:none;display:flex;align-items:center;justify-content:center;font-size:18px;color:#c2c6cf;}
+  .ci-body{flex:1;min-width:0;}
+  .ci-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .ci-name{font-weight:700;font-size:13.5px;}
+  .ci-sub{font-size:11.5px;color:var(--muted);}
+  .ci-slot{font-size:11px;color:#f97316;border:1px solid #ffd9b3;border-radius:5px;padding:0 5px;}
+  .ci-msg{font-size:12.5px;color:#6b7280;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .ci-badge{margin-left:auto;background:var(--orange);color:#fff;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 5px;}
+  .cl-foot{padding:10px 16px;border-top:1px solid var(--line);}
+  .chatroom{display:flex;flex-direction:column;height:100vh;min-height:0;}
+  .cr-empty{flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px;text-align:center;padding:20px;}
+  .cr-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);background:#fff;}
+  .avatar-sm{width:34px;height:34px;border-radius:50%;background:#eef0f4;display:flex;align-items:center;justify-content:center;}
+  .cr-report{margin-left:auto;font-size:12px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 10px;cursor:pointer;color:#e5484d;}
+  .cr-msgs{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px;background:#fafbfc;}
+  .bubble-row{display:flex;align-items:flex-end;gap:6px;}
+  .bubble-row.me{flex-direction:row-reverse;}
+  .bubble{max-width:62%;padding:10px 14px;border-radius:14px;font-size:13.5px;line-height:1.5;background:#fff;border:1px solid #eef0f4;white-space:pre-wrap;word-break:break-word;}
+  .bubble-row.me .bubble{background:var(--orange);color:#fff;border-color:var(--orange);}
+  .bt{font-size:10.5px;color:#b9bdc6;}
+  .cr-input{border-top:1px solid var(--line);padding:12px 16px;background:#fff;}
+  .cr-input textarea{width:100%;min-height:50px;border:none;resize:none;font-size:14px;outline:none;}
+  .cr-tools{display:flex;align-items:center;gap:14px;color:#8a8f99;font-size:16px;position:relative;}
+  .cr-tools .tb{cursor:pointer;border:none;background:none;font-size:16px;padding:2px;}
+  .cr-tools .count{margin-left:auto;font-size:12px;color:#b9bdc6;}
+  .cr-tools .btn{padding:8px 18px;}
+  .emoji-pop{position:absolute;bottom:34px;left:60px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;grid-template-columns:repeat(8,1fr);gap:4px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:5;}
+  .emoji-pop button{border:none;background:none;font-size:18px;cursor:pointer;padding:4px;border-radius:6px;}
+  .emoji-pop button:hover{background:#f1f3f7;}
+  .chatside{background:#fff;border-left:1px solid var(--line);padding:16px;overflow:auto;}
+  .cs-title{font-weight:700;font-size:14px;margin-bottom:8px;}
+  .cs-sec{margin-bottom:22px;}
+  .cs-input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;background:#fafbfc;}
+  .cs-memo{width:100%;min-height:160px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;resize:vertical;}
+  .cs-hint{font-size:11.5px;color:#b9bdc6;margin-top:6px;line-height:1.5;}
+  /* 표·알림 */
+  table.list{width:100%;border-collapse:collapse;font-size:13.5px;}
+  table.list th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);}
+  table.list td{padding:11px 10px;border-bottom:1px solid #f1f3f7;vertical-align:middle;}
+  .tag{font-size:11.5px;padding:2px 8px;border-radius:6px;background:#f1f3f7;color:var(--muted);}
+  .tag.admin{background:#fff4e9;color:var(--orange-d);}
+  .tag.ok{background:#eafaf0;color:#17a34a;}
+  .noti-list{display:flex;flex-direction:column;gap:10px;}
+  .nt{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start;}
+  .nt-dot{width:8px;height:8px;border-radius:50%;background:var(--orange);margin-top:6px;flex:none;}
+  .nt.done .nt-dot{background:#d7dbe2;}
+  .nt-body{flex:1;min-width:0;}
+  .nt-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .nt-slot{font-size:11px;color:#f97316;border:1px solid #ffd9b3;border-radius:5px;padding:0 5px;}
+  .nt-from{font-weight:700;font-size:13.5px;}
+  .nt-time{margin-left:auto;font-size:11.5px;color:var(--muted);}
+  .nt-msg{font-size:13px;color:#4b5563;margin-top:4px;word-break:break-word;}
+  .noti-empty{color:#b9bdc6;font-size:13px;text-align:center;padding:50px 20px;line-height:1.6;}
+  /* 업로드 4단 */
+  .upwrap{max-width:1500px;margin:0 auto;padding:24px 16px;}
+  .ucols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start;}
+  @media (max-width:1200px){.ucols{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  @media (max-width:680px){.ucols{grid-template-columns:1fr;}}
+  .ucol{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;}
+  .usec{font-weight:700;font-size:14px;margin-bottom:10px;}
+  .uin{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;background:#fafbfc;margin-bottom:2px;}
+  .catwrap{display:flex;flex-wrap:wrap;gap:6px;}
+  .photo-add{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:72px;height:72px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:20px;cursor:pointer;}
+  .photo-add span{font-size:11px;}
+  .photo-add:hover{border-color:var(--orange);color:var(--orange-d);}
+  .photo-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .photo-thumb{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden;border:1px solid var(--line);}
+  .photo-thumb img{width:100%;height:100%;object-fit:cover;}
+  .photo-thumb button{position:absolute;top:2px;right:2px;width:18px;height:18px;border:none;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:12px;line-height:1;cursor:pointer;padding:0;}
+  .ucard{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;}
+  .ucard .cn{font-weight:700;font-size:12.5px;margin-bottom:6px;}
+  .ucard input,.ucard textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;margin-bottom:5px;resize:vertical;}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- 로그인 / 처음 설치 -->
+<div id="authView" class="auth hidden">
+  <form class="panel" id="authForm">
+    <div class="logo">ONE마켓 연동</div>
+    <h2 id="authTitle">로그인</h2>
+    <p class="desc" id="authDesc">아이디와 비밀번호를 넣어 주세요.</p>
+    <input id="aUser" placeholder="아이디" autocomplete="username" required>
+    <input id="aPass" type="password" placeholder="비밀번호" autocomplete="current-password" required>
+    <input id="aPass2" type="password" placeholder="비밀번호 한 번 더" autocomplete="new-password" class="hidden">
+    <button class="btn" type="submit" id="authBtn">로그인</button>
+    <div id="authStat" class="status err"></div>
+    <div class="hint" id="authHint">아이디는 대표에게 받아 주세요.</div>
+  </form>
+</div>
+
+<div id="appView" class="shell hidden">
+  <nav class="rail">
+    <button class="rail-btn on" data-v="dash"><span class="ic">▦</span>대시보드</button>
+    <button class="rail-btn" data-v="chat"><span class="ic">💬</span>채팅<span class="dot hidden" id="chatDot"></span></button>
+    <button class="rail-btn" data-v="upload" id="railUpload"><span class="ic">⬆️</span>업로드관리</button>
+    <div id="railUploadSub" class="rail-sub hidden">
+      <button class="rail-sub-btn" data-up="bulk">· 업로드</button>
+      <button class="rail-sub-btn" data-up="list">· 예약게시글</button>
+    </div>
+    <button class="rail-btn" data-v="noti"><span class="ic">🔔</span>알림<span class="dot hidden" id="notiDot"></span></button>
+    <button class="rail-btn" data-v="ai"><span class="ic">🤖</span>AI 연동</button>
+    <button class="rail-btn admin-only" data-v="staff"><span class="ic">👥</span>직원관리</button>
+    <button class="rail-btn" data-v="me"><span class="ic">⚙️</span>내 설정</button>
+    <div class="rail-me"><b id="meName"></b><span id="meRole"></span><br><button id="logoutBtn">로그아웃</button></div>
+  </nav>
+  <div class="views">
+
+  <!-- ===== 대시보드 ===== -->
+  <section id="v-dash">
+    <div class="wrap">
+      <aside class="panel profiles">
+        <div class="pf-title" id="pfTitle">프로필 관리</div>
+        <div class="pf-stats">
+          <span>전체 <b id="stAll">0</b></span>
+          <span>로그인됨 <b class="g" id="stIn">0</b></span>
+          <span>로그인 안 됨 <b id="stOut">0</b></span>
+          <span>이용정지 <b class="muted" id="stSus">0</b></span>
+        </div>
+        <div class="pf-search">
+          <input id="pfFind" placeholder="프로필 찾기">
+          <button class="pf-edit admin-only" id="pfEdit" title="편집 (슬롯 삭제)">✏️</button>
+        </div>
+        <div id="pfList"></div>
+        <button class="pf-add admin-only" id="pfAdd">+ 슬롯 추가</button>
+      </aside>
+
+      <div class="feedcol">
+        <div class="feedhead">📱 이 프로필이 보는 홈 피드 <span id="feedCount"></span></div>
+        <section class="phone">
+          <div class="phone-inner">
+            <div class="ph-loc">📍 <b id="phLoc">동네 미연동</b> <button class="ph-refresh" id="phRefresh">🔄 새로고침</button></div>
+            <input class="search" id="feedSearch" placeholder="우리 동네 중고거래 검색">
+            <div id="feed"><div class="feed-empty">연동되면 홈 피드가 떠요</div></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="detail">
+        <div class="topbar">
+          <label class="tgl">자동 끌올 <span class="qm" title="끌올이 가능한 게시글은 오전 9시에서 오후 4시 사이에 자동 끌올돼요">?</span><input type="checkbox" id="tgBump"><span class="sw"></span></label>
+          <label class="tgl">자동 동네 인증 <span class="qm" title="현재 동네인증 되어있는 지역에 15~26일마다 자동으로 동네인증을 해요">?</span><input type="checkbox" id="tgVerify"><span class="sw"></span></label>
+        </div>
+        <div id="detailBody"></div>
+
+        <div class="d-sec" style="margin-top:4px">🔧 토큰 도구</div>
+        <div class="panel pad">
+          <h3>🔑 토큰 해석</h3>
+          <p class="desc">토큰 안에 든 정보(앱·계정·권한·만료 등)를 풀어서 보여줘요.</p>
+          <div class="row"><input id="xToken" placeholder="토큰 붙여넣기 (APP1~ 또는 eyJ...)"><button class="btn" id="xBtn">해석</button></div>
+          <div id="xStatus" class="status"></div>
+          <div id="explain"></div>
+        </div>
+        <div class="panel pad mk">
+          <h3>🔧 연동 꾸러미 만들기 (토큰 → APP1~)</h3>
+          <p class="desc">낱개 토큰(access·refresh)을 넣으면 <b>APP1~</b> 꾸러미로 다시 포장해줘요.</p>
+          <label class="f">access 토큰 (eyJ...)</label><textarea id="mAccess" rows="3" placeholder="access 토큰 붙여넣기"></textarea>
+          <label class="f">refresh 토큰 (eyJ...)</label><textarea id="mRefresh" rows="3" placeholder="refresh 토큰 붙여넣기"></textarea>
+          <div class="mrow">
+            <div><label class="f">기기 ID · 자동</label><input id="mDevice" placeholder="토큰에서 자동"></div>
+            <div><label class="f">칸 번호(pane)</label><input id="mPane" value="30"></div>
+          </div>
+          <div class="mrow">
+            <div><label class="f">계정 번호 · 자동</label><input id="mSub" placeholder="토큰에서 자동"></div>
+            <div><label class="f">닉(선택)</label><input id="mNick" placeholder="비워도 됨"></div>
+          </div>
+          <div style="margin-top:14px"><button class="btn" id="mBtn">꾸러미 만들기</button></div>
+          <div id="mOut" class="hidden">
+            <label class="f" style="margin-top:14px">결과 (복사해서 연동칸에 붙여넣기)</label>
+            <textarea id="mResult" rows="4" readonly></textarea>
+            <div style="margin-top:8px"><button class="btn ghost" id="mCopy">복사</button> <span id="mMsg" class="status"></span></div>
+          </div>
+        </div>
+
+        <div class="d-sec" style="margin-top:4px">🌐 프록시</div>
+        <div class="panel pad">
+          <h3>프로필별 프록시</h3>
+          <p class="desc">왼쪽에서 고른 프로필의 프록시만 보여요. 비우면 직접 연결돼요. (ip:port 또는 socks5://ip:port)</p>
+          <div id="proxyBox"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 채팅 ===== -->
+  <section id="v-chat" class="hidden">
+    <div class="chat">
+      <section class="chatlist">
+        <div class="cl-head"><b>채팅</b><button class="cl-mute" id="muteBtn" title="새 채팅 소리">🔇</button></div>
+        <div class="cl-accts" id="chatAccts"></div>
+        <input class="cl-search" id="chatFind" placeholder="닉네임 / 내용 검색">
+        <div class="cl-chips">
+          <button class="chip on" data-f="all">전체 <b id="chAll">0</b></button>
+          <button class="chip" data-f="unread">안 읽음 <b id="chUnread">0</b></button>
+          <button class="chip" data-f="noreply">답장 안 함 <b id="chNoReply">0</b></button>
+        </div>
+        <div class="cl-list" id="chatList"></div>
+        <div class="cl-foot"><button class="btn ghost" id="readBtn">✓ 읽음처리</button></div>
+      </section>
+      <section class="chatroom" id="chatRoom"><div class="cr-empty">왼쪽에서 채팅방을 선택하세요</div></section>
+      <aside class="chatside">
+        <div class="cs-sec">
+          <div class="cs-title">주소 검색</div>
+          <form class="row" id="addrForm"><input class="cs-input" id="addrQ" placeholder="예) 판교역로 166, 분당 주공"><button class="btn sm" type="submit">검색</button></form>
+          <div class="cs-hint">네이버 지도에서 새 창으로 열려요.</div>
+        </div>
+        <div class="cs-sec">
+          <div class="cs-title">메모</div>
+          <textarea class="cs-memo" id="chatMemo" placeholder="자유롭게 적어 두세요."></textarea>
+          <div class="cs-hint" id="memoStat">메모는 내 아이디에 저장돼서 어느 PC에서든 보여요.</div>
+        </div>
+      </aside>
+    </div>
+    <input type="file" id="photoInput" accept="image/*" class="hidden">
+  </section>
+
+  <!-- ===== 업로드 관리 ===== -->
+  <section id="v-upload" class="hidden">
+    <div class="upwrap">
+      <div class="page-head"><b id="upHead">여러개 업로드</b><span class="page-sub" id="upSub">글을 만들어 두고 올릴 시간을 정하면 그 시간에 자동으로 올라가요. 프로필을 하나만 골라도 되고, 여러 프로필에 한 번에 예약할 수도 있어요.</span></div>
+      <div id="up-bulk">
+        <div class="up-pick" id="upPick"></div>
+        <div class="ucols">
+          <!-- ① 글 생성 -->
+          <div class="ucol">
+            <div class="usec">⊕ 글 생성</div>
+            <label class="f">사진 (최대 10장)</label>
+            <label class="photo-add" for="buPhotos">＋<span>사진</span></label>
+            <input type="file" id="buPhotos" accept="image/*" multiple class="hidden">
+            <div id="buPhotoList" class="photo-grid"></div>
+            <label class="f">제목</label><input id="buTitle" class="uin" placeholder="제목을 입력해 주세요">
+            <label class="f">카테고리</label>
+            <div class="row" style="gap:8px;margin-bottom:8px"><button type="button" class="btn ghost sm" id="buCatAuto" style="flex:1">🥕 당근 추천</button><button type="button" class="btn ghost sm" id="buCatManual" style="flex:1">직접 선택</button></div>
+            <div id="buCatNote" class="hint hidden">당근이 사진·제목을 보고 카테고리를 골라요 (올릴 때 자동).</div>
+            <div id="buCats" class="catwrap"></div>
+            <label class="f">거래 방식</label><div class="row" style="gap:8px"><button type="button" class="btn" id="buSell">판매하기</button><button type="button" class="btn ghost" id="buGift">나눔하기</button></div>
+            <div id="buPriceWrap"><label class="f">가격</label><input id="buPrice" class="uin" inputmode="numeric" placeholder="가격 (원)">
+              <label class="tgl" style="margin-top:8px"><input type="checkbox" id="buNego"><span class="sw"></span>가격 제안 받기</label></div>
+            <label class="f">자세한 설명</label><textarea id="buDesc" rows="4" class="uin" placeholder="올릴 내용을 적어 주세요" style="resize:vertical"></textarea>
+            <label class="tgl" style="margin-top:12px"><input type="checkbox" id="buTwo" checked><span class="sw"></span>인증된 두 동네에 같이 올리기</label>
+          </div>
+          <!-- ② 올릴 프로필 -->
+          <div class="ucol">
+            <div class="usec">⊙ 올릴 프로필 <span class="hint" style="font-weight:400">(하나 또는 여러 개)</span></div>
+            <input class="uin" id="buFind" placeholder="프로필 찾기">
+            <div class="row" style="gap:8px;margin:8px 0"><button class="btn ghost sm" id="buAll">전체 선택</button><span class="hint" id="buCount" style="align-self:center;margin-left:auto">0개 선택</span></div>
+            <div id="buProfiles" style="max-height:420px;overflow:auto"></div>
+          </div>
+          <!-- ③ AI 글쓰기 -->
+          <div class="ucol">
+            <div class="usec">✨ AI 글쓰기</div>
+            <div class="row" style="gap:8px"><button class="btn ghost" id="buGenPlain" style="flex:1">프로필마다 생성</button><button class="btn ghost" id="buGenAI" style="flex:1;background:#f3eefc;color:#7a3ff2;border-color:#e3d6fb">✨ AI 생성</button></div>
+            <div class="hint" style="margin-top:8px"><b>프로필마다 생성</b> — 글 생성의 제목·내용 그대로 프로필 수만큼 카드를 만들어요 (각자 고치세요)</div>
+            <div class="hint"><b>✨ AI 생성</b> — 프로필마다 조금씩 다른 글을 AI가 써 줘요</div>
+            <div id="buCards" style="margin-top:12px"></div>
+          </div>
+          <!-- ④ 예약 시간 -->
+          <div class="ucol">
+            <div class="usec">⏰ 예약 시간</div>
+            <label class="f">올릴 방법</label>
+            <label style="display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer"><input type="radio" name="buWhen" id="buNow" checked>지금 바로 올리기</label>
+            <label style="display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer"><input type="radio" name="buWhen" id="buLater">예약해서 올리기</label>
+            <div id="buWhenWrap" class="hidden">
+              <label class="f">올릴 날짜</label><input id="buDate" type="date" class="uin">
+              <label class="f">시작 시간</label>
+              <div class="row" style="gap:6px"><select id="buAmPm" class="uin" style="flex:1"><option>오전</option><option>오후</option></select>
+                <select id="buHour" class="uin" style="flex:1"></select><select id="buMin" class="uin" style="flex:1"></select></div>
+            </div>
+            <div class="hint" style="margin-top:8px">프로필이 하나면 그 시간에, 여러 개면 1~2분 간격으로 순서대로 올라가요.</div>
+            <button class="btn" id="buSubmit" style="width:100%;margin-top:14px">올리기 / 예약하기</button>
+            <div id="buStat" class="status"></div>
+          </div>
+        </div>
+      </div>
+      <div id="up-list" class="hidden"></div>
+    </div>
+  </section>
+
+  <!-- ===== 알림 ===== -->
+  <section id="v-noti" class="hidden">
+    <div class="page">
+      <div class="page-head"><b>알림</b><span class="page-sub">미노출 의심·이용정지·로그아웃 등 계정 알림이 모여요</span>
+        <button class="btn ghost sm" id="notiReload" style="margin-left:auto">새로고침</button></div>
+      <div class="cl-chips" style="padding:0 0 12px">
+        <button class="chip on" data-nf="need">확인 필요 <b id="ntNeed">0</b></button>
+        <button class="chip" data-nf="done">확인 완료 <b id="ntDone">0</b></button>
+        <button class="chip" data-nf="all">전체 <b id="ntAll">0</b></button>
+        <button class="chip" id="ntCheckAll" style="margin-left:auto;background:#fff4e9;color:var(--orange-d)">전체 확인</button>
+      </div>
+      <div id="notiList" class="noti-list"></div>
+    </div>
+  </section>
+
+  <!-- ===== AI 연동 ===== -->
+  <section id="v-ai" class="hidden">
+    <div class="page">
+      <div class="page-head"><b>AI 연동</b><span class="page-sub">API 키 하나만 넣으면 모든 직원·프로필이 ✨AI 답변을 써요 (공용)</span></div>
+      <form class="panel pad" id="aiForm">
+        <h3>API 키 연결</h3>
+        <p class="desc" id="aiDesc">아직 연결된 AI가 없어요. API 키만 넣으면 바로 쓸 수 있어요.</p>
+        <div class="row admin-only"><input id="aiKey" type="password" placeholder="API 키를 붙여 넣어 주세요" autocomplete="off"><button class="btn" type="submit">연결</button><button class="btn ghost" type="button" id="aiOff">연결 끊기</button></div>
+        <div class="sale-meta" style="margin-top:12px"><b>CENTRAL</b> · 상태: <b id="aiStat">키 없음</b></div>
+        <div class="hint">공식 키(Anthropic·OpenAI) 또는 호환 키를 넣으세요. 넣으면 채팅창 ✨ 버튼이 켜져요. 키는 서버에만 저장되고 화면에는 다시 안 보여요.<span class="staff-only"> 키는 대표만 바꿀 수 있어요.</span></div>
+        <div id="aiMsg" class="status"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===== 직원관리 ===== -->
+  <section id="v-staff" class="hidden">
+    <div class="page">
+      <div class="page-head"><b>직원관리</b><span class="page-sub">직원 아이디를 만들고, 담당 프로필은 대시보드에서 정해요</span></div>
+      <form class="panel pad" id="staffForm">
+        <h3>직원 아이디 만들기</h3>
+        <p class="desc">만든 아이디와 비밀번호를 직원에게 알려 주세요. 직원이 로그인하면 자기 담당 프로필만 보여요.</p>
+        <div class="row">
+          <input id="sName" placeholder="이름 (예: 동호)">
+          <input id="sUser" placeholder="아이디" required>
+          <input id="sPass" placeholder="처음 비밀번호 (6자 이상)" required>
+          <button class="btn" type="submit">만들기</button>
+        </div>
+        <div id="sStat" class="status"></div>
+      </form>
+      <div class="panel pad" style="margin-top:16px;overflow-x:auto">
+        <table class="list">
+          <thead><tr><th>이름</th><th>아이디</th><th>담당 프로필</th><th>폰 알림</th><th></th></tr></thead>
+          <tbody id="staffBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 내 설정 ===== -->
+  <section id="v-me" class="hidden">
+    <div class="page">
+      <div class="page-head"><b>내 설정</b></div>
+      <form class="panel pad" id="ntForm">
+        <h3>📱 폰 알림</h3>
+        <p class="desc">내 담당 프로필에 새 채팅이 오면 <b>내 폰에만</b> 알림이 와요. 이 기기에서 한 번만 켜 두면 폰이 꺼져 있어도 와요.</p>
+        <div class="row"><button class="btn" type="button" id="pushOn">🔔 이 기기에서 알림 켜기</button><button class="btn ghost" type="button" id="pushOff">끄기</button></div>
+        <div id="pushState" class="hint" style="margin-top:8px"></div>
+        <label class="f">답장 안 하면 다시 알림 (분, 0 = 안 함)</label>
+        <div class="row"><input id="ntRemind" type="number" min="0" max="1440" value="5" style="max-width:120px"></div>
+        <label class="tgl admin-only" style="margin-top:12px"><input type="checkbox" id="ntAll"><span class="sw"></span>모든 프로필 알림 받기 (대표 전용)</label>
+        <div style="margin-top:14px" class="row">
+          <button class="btn" type="submit">설정 저장</button>
+          <button class="btn ghost" type="button" id="ntTest">테스트 알림 보내기</button>
+        </div>
+        <div id="ntStat" class="status"></div>
+        <div class="hint" style="margin-top:10px">아이폰은 공유 → "홈 화면에 추가"로 앱처럼 설치한 뒤 알림을 켜야 와요. 안드로이드는 크롬에서 바로 돼요.</div>
+      </form>
+      <form class="panel pad admin-only" id="pwForm" style="margin-top:16px">
+        <h3>비밀번호 바꾸기</h3>
+        <div class="row" style="margin-top:8px">
+          <input id="pwCur" type="password" placeholder="지금 비밀번호" autocomplete="current-password" required>
+          <input id="pwNew" type="password" placeholder="새 비밀번호 (6자 이상)" autocomplete="new-password" required>
+          <button class="btn" type="submit">바꾸기</button>
+        </div>
+        <div id="pwStat" class="status"></div>
+      </form>
+    </div>
+  </section>
+
+  </div>
+</div>
+
+<!-- 모달들 -->
+<div class="modal" id="mdHood"><div class="modal-card">
+  <div class="modal-title">동네 인증</div>
+  <p class="desc"><b id="hoodNo">1번</b> 프로필의 동네예요. 동네를 바꾸거나 인증할 수 있어요.</p>
+  <div id="hoodBody"></div>
+  <div class="modal-note">두 동네는 거리가 있어 같은 순간엔 한 곳만 인증돼요. 인증하면 이 프로필의 동네가 실제로 바뀌어요.</div>
+  <div class="modal-foot"><button class="btn ghost" data-close="mdHood">닫기</button></div>
+</div></div>
+<div class="modal" id="mdPost"><div class="modal-card" style="max-width:560px">
+  <div class="modal-title" id="postTitle">글 올리기</div>
+  <p class="desc" id="postSub"></p>
+  <div id="postBody"></div>
+  <div class="modal-foot"><button class="btn ghost" data-close="mdPost">취소</button><button class="btn" id="postSubmit">올리기</button></div>
+</div></div>
+<div class="modal" id="mdSale"><div class="modal-card">
+  <div id="saleBody"></div>
+  <div class="modal-foot"><button class="btn" data-close="mdSale">닫기</button></div>
+</div></div>
+<div class="modal" id="mdTpl"><div class="modal-card" style="max-width:380px">
+  <div class="modal-title">답변 템플릿</div>
+  <div class="empty" style="margin:12px 0">활성화된 답변이 없어요.</div>
+  <div class="modal-foot"><button class="d-link" data-close="mdTpl" data-go="dash">대시보드에서 추가하기</button><button class="btn ghost" data-close="mdTpl">닫기</button></div>
+</div></div>
+<div class="modal" id="mdAI"><div class="modal-card" style="max-width:420px">
+  <div class="modal-title">AI 답변</div>
+  <p class="desc" id="aiModalMsg">AI 사용하기가 꺼져 있어요.<br>대시보드의 AI 연동에서 켜 주세요.</p>
+  <div class="modal-foot"><button class="btn ghost" data-close="mdAI">취소</button><button class="btn" data-close="mdAI" data-go="ai">AI 연동 열기</button></div>
+</div></div>
+<div class="modal" id="mdCopy"><div class="modal-card" style="max-width:520px">
+  <div class="modal-title">토큰 복사</div>
+  <p class="desc">이 브라우저가 자동 복사를 막았어요. 아래 글자가 모두 선택돼 있으니 <b>Ctrl+C</b>를 눌러 복사하세요.</p>
+  <textarea id="copyBox" rows="6" readonly style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:12px;word-break:break-all"></textarea>
+  <div class="modal-foot"><button class="btn" data-close="mdCopy">닫기</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+const safeImg = (u) => (typeof u === 'string' && /^https:\/\//.test(u)) ? u : '';
+const setStat = (id, cls, text) => { const e = $(id); e.className = 'status ' + cls; e.textContent = text; };
+let toastT;
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 2600); }
+const SOON = '당근 연결(개발 중)이 붙으면 동작해요.';
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {
+    method: opts.method || 'GET',
+    headers: opts.body ? { 'content-type': 'application/json' } : {},
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+    credentials: 'same-origin',
+  });
+  let d = {};
+  try { d = await r.json(); } catch {}
+  if (r.status === 401 && path !== '/api/login' && path !== '/api/me/password') { showAuth(false); throw new Error(d.error || '로그인이 필요해요.'); }
+  if (!r.ok) throw new Error(d.error || '오류 (' + r.status + ')');
+  return d;
+}
+
+let ME = null, PROFILES = [], STAFF = [], CHATS = [], pfSel = null, setupMode = false, editMode = false, AI_ON = false;
+let chatSel = null, chatFilter = 'all', chatAcct = null, curView = 'dash';
+
+// ---------- 로그인 / 설치 ----------
+function showAuth(setup) {
+  setupMode = setup;
+  $('appView').classList.add('hidden');
+  $('authView').classList.remove('hidden');
+  $('authTitle').textContent = setup ? '대표 아이디 만들기' : '로그인';
+  $('authDesc').textContent = setup ? '처음 한 번만 해요. 대표가 쓸 아이디와 비밀번호를 정해 주세요.' : '아이디와 비밀번호를 넣어 주세요.';
+  $('authBtn').textContent = setup ? '대표 아이디 만들기' : '로그인';
+  $('aPass2').classList.toggle('hidden', !setup);
+  $('aPass2').required = setup;
+  $('aPass').autocomplete = setup ? 'new-password' : 'current-password';
+  $('authHint').textContent = setup ? '직원 아이디는 들어간 뒤 직원관리에서 만들어요.' : '아이디는 대표에게 받아 주세요.';
+  if (setup && !$('aUser').value) $('aUser').value = 'admin';
+  $('authStat').textContent = '';
+}
+$('authForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const username = $('aUser').value.trim(), password = $('aPass').value;
+  try {
+    if (setupMode) {
+      if (password !== $('aPass2').value) throw new Error('비밀번호 두 개가 달라요.');
+      await api('/api/setup', { method: 'POST', body: { username, password, name: '대표' } });
+    } else {
+      await api('/api/login', { method: 'POST', body: { username, password } });
+    }
+    $('aPass').value = ''; $('aPass2').value = '';
+    await boot();
+  } catch (err) { $('authStat').textContent = err.message; }
+});
+$('logoutBtn').addEventListener('click', async () => { try { await api('/api/logout', { method: 'POST' }); } catch {} ME = null; showAuth(false); });
+
+async function boot() {
+  const me = await api('/api/me');
+  if (!me.user) { const s = await api('/api/setup-status'); showAuth(s.needsSetup); return; }
+  ME = me.user;
+  $('authView').classList.add('hidden');
+  $('appView').classList.remove('hidden');
+  $('meName').textContent = ME.name || ME.username;
+  $('meRole').textContent = ME.role === 'admin' ? '대표' : '직원';
+  const admin = ME.role === 'admin';
+  document.querySelectorAll('.admin-only').forEach((el) => el.classList.toggle('hidden', !admin));
+  document.querySelectorAll('.staff-only').forEach((el) => el.classList.toggle('hidden', admin));
+  $('pfTitle').textContent = admin ? '프로필 관리' : '내 담당 프로필';
+  $('chatMemo').value = ME.memo || '';
+  fillMe();
+  if (admin) await loadStaff();
+  await loadProfiles();
+  loadNotis(); loadChats(); loadAi();
+}
+
+// ---------- 화면 전환 ----------
+function showView(v) {
+  curView = v;
+  document.querySelectorAll('.rail-btn[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  ['dash', 'chat', 'upload', 'noti', 'ai', 'staff', 'me'].forEach((k) => $('v-' + k).classList.toggle('hidden', k !== v));
+  if (v === 'noti') loadNotis();
+  if (v === 'staff') loadStaff();
+  if (v === 'chat') loadChats();
+  if (v === 'ai') loadAi();
+  if (v === 'upload') openUpload();
+  $('railUploadSub').classList.toggle('hidden', v !== 'upload');
+}
+document.querySelectorAll('.rail-sub-btn[data-up]').forEach((b) => b.addEventListener('click', () => { if (curView !== 'upload') showView('upload'); switchUp(b.dataset.up); }));
+document.querySelectorAll('.rail-btn[data-v]').forEach((b) => b.addEventListener('click', () => showView(b.dataset.v)));
+
+// 모달 공통
+function openModal(id) { $(id).classList.add('show'); }
+function closeModal(id) { $(id).classList.remove('show'); }
+document.addEventListener('click', (e) => {
+  const c = e.target.closest('[data-close]');
+  if (c) { closeModal(c.dataset.close); if (c.dataset.go) showView(c.dataset.go); return; }
+  if (e.target.classList.contains('modal')) e.target.classList.remove('show');
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.modal.show').forEach((m) => m.classList.remove('show')); });
+
+// ---------- 프로필 (왼쪽) ----------
+async function loadProfiles() {
+  const d = await api('/api/profiles');
+  PROFILES = d.profiles;
+  if (!PROFILES.some((p) => p.id === pfSel)) pfSel = PROFILES[0]?.id ?? null;
+  renderProfiles();
+}
+const curP = () => PROFILES.find((x) => x.id === pfSel);
+function renderProfiles() {
+  const q = $('pfFind').value.trim();
+  $('stAll').textContent = PROFILES.length;
+  $('stIn').textContent = PROFILES.filter((p) => p.state === 'in').length;
+  $('stOut').textContent = PROFILES.filter((p) => p.state === 'out').length;
+  $('stSus').textContent = PROFILES.filter((p) => p.state === 'sus').length;
+  const admin = ME.role === 'admin';
+  const list = PROFILES.filter((p) => !q || (p.no + p.name + (p.staff_name || '')).includes(q));
+  $('pfList').innerHTML = list.length ? list.map((p) => {
+    const d = p.data || {}, temp = Number(d.temp), sell = (d.listings || []).length;
+    return '<div class="pf-row' + (p.id === pfSel ? ' on' : '') + '" data-id="' + p.id + '">'
+      + '<span class="pf-dot ' + esc(p.state) + '"></span>'
+      + '<span class="pf-no">' + esc(p.no) + '</span>'
+      + (p.name ? '<span class="pf-name">' + esc(p.name) + '</span>' : '')
+      + '<span class="pf-meta">'
+      + (p.unread ? '<span class="pf-unread">' + p.unread + '</span>' : '')
+      + (d.temp != null && !isNaN(temp) ? '<span class="pf-temp' + (temp >= 36.5 ? ' hot' : '') + '">🌡️' + temp.toFixed(1) + '°</span>' : '')
+      + (sell ? '<span class="pf-sell">' + sell + '개 판매중</span>' : '')
+      + (p.proxy ? '<span class="pf-px" title="' + esc(p.proxy) + '">🌐</span>' : '')
+      + (admin ? '<span class="pf-staff">' + esc(p.staff_name || '미배정') + '</span>' : '')
+      + (p.linked ? '<span class="pf-link">연동</span>' : '')
+      + (admin && editMode ? '<button class="pf-del" data-del="' + p.id + '" title="슬롯 삭제">×</button>' : '')
+      + '</span></div>';
+  }).join('')
+    : '<div class="empty" style="padding:10px;font-size:13px">' + (admin ? '프로필이 없어요. 슬롯을 추가하세요.' : '대표가 아직 담당 프로필을 정해 주지 않았어요.') + '</div>';
+  renderDetail(); renderFeed(); renderProxy();
+}
+$('pfList').addEventListener('click', async (e) => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    e.stopPropagation();
+    const p = PROFILES.find((x) => x.id === +del.dataset.del);
+    if (!confirm('"' + p.no + '" 슬롯을 정말 삭제할까요? 연동 정보와 채팅·알림 기록도 같이 지워져요.')) return;
+    try { await api('/api/profiles/' + p.id, { method: 'DELETE' }); await loadProfiles(); } catch (err) { toast(err.message); }
+    return;
+  }
+  const r = e.target.closest('.pf-row'); if (r) { pfSel = +r.dataset.id; renderProfiles(); }
+});
+$('pfFind').addEventListener('input', renderProfiles);
+$('pfEdit').addEventListener('click', () => { editMode = !editMode; $('pfEdit').classList.toggle('on', editMode); renderProfiles(); });
+$('pfAdd').addEventListener('click', async () => { try { const d = await api('/api/profiles', { method: 'POST', body: {} }); pfSel = d.id; await loadProfiles(); } catch (err) { toast(err.message); } });
+
+async function patchProfile(id, body, okMsg) {
+  try { await api('/api/profiles/' + id, { method: 'PATCH', body }); await loadProfiles(); if (okMsg) toast(okMsg); return true; }
+  catch (err) { toast(err.message); return false; }
+}
+
+// ---------- 홈 피드 (가운데 폰) ----------
+function renderFeed() {
+  const p = curP(), d = p?.data || {};
+  $('phLoc').textContent = d.loc || '동네 미연동';
+  const q = $('feedSearch').value.trim();
+  const items = (d.feed || []).filter((f) => !q || String(f.title || '').includes(q));
+  $('feedCount').textContent = (d.feed || []).length ? '(중고거래 ' + d.feed.length + '개+)' : '';
+  $('feed').innerHTML = items.length ? items.map((f) => {
+    const img = safeImg(f.img);
+    return '<div class="feed-item"><div class="feed-img">' + (img ? '<img src="' + esc(img) + '" alt="">' : '🛍️') + '</div>'
+      + '<div><div style="font-size:14px;font-weight:600">' + esc(f.title) + '</div>'
+      + '<div style="font-size:12px;color:var(--muted)">' + esc(f.sub) + '</div>'
+      + (f.price ? '<div style="font-weight:700;margin-top:3px">' + esc(f.price) + '</div>' : '') + '</div></div>';
+  }).join('') : '<div class="feed-empty">' + (p && p.linked ? '연동됨 · 피드는 당근 서버 데이터라 연결되면 떠요' : '연동되면 홈 피드가 떠요') + '</div>';
+}
+$('feedSearch').addEventListener('input', renderFeed);
+$('phRefresh').addEventListener('click', async () => { await loadProfiles(); toast('새로고침했어요'); });
+
+// ---------- 프로필 상세 (오른쪽) ----------
+$('tgBump').addEventListener('change', (e) => { const p = curP(); if (p) patchProfile(p.id, { auto_bump: e.target.checked }, e.target.checked ? '자동 끌올을 켰어요' : '자동 끌올을 껐어요'); });
+$('tgVerify').addEventListener('change', (e) => { const p = curP(); if (p) patchProfile(p.id, { auto_verify: e.target.checked }, e.target.checked ? '자동 동네 인증을 켰어요' : '자동 동네 인증을 껐어요'); });
+
+function renderDetail() {
+  const box = $('detailBody'), p = curP();
+  $('tgBump').checked = !!p?.auto_bump; $('tgVerify').checked = !!p?.auto_verify;
+  $('tgBump').disabled = $('tgVerify').disabled = !p;
+  if (!p) { box.innerHTML = '<div class="panel pad empty">왼쪽에서 프로필을 고르세요.</div>'; return; }
+  const admin = ME.role === 'admin';
+  const staffOpts = '<option value="">미배정</option>' + STAFF.filter((s) => s.role === 'staff')
+    .map((s) => '<option value="' + s.id + '"' + (s.id === p.staff_id ? ' selected' : '') + '>' + esc(s.name || s.username) + ' (' + esc(s.username) + ')</option>').join('');
+  const manage = admin ? '<div class="d-grid"><span class="k">번호</span><div class="row"><input id="dNo" value="' + esc(p.no) + '"></div>'
+    + '<span class="k">담당 직원</span><div class="row"><select id="dStaff">' + staffOpts + '</select><button class="btn ghost sm" id="dManage">저장</button></div></div>' : '';
+
+  if (!p.linked) {
+    box.innerHTML = '<div class="panel pad">'
+      + '<div class="d-head"><span class="d-no">' + esc(p.no) + '</span><span class="d-off">⚪ 연동 안 됨</span></div>'
+      + '<p class="desc" style="margin-top:8px">이 프로필에 토큰을 붙여넣고 연동하세요. (왼쪽에서 프로필 선택)</p>'
+      + '<div class="row"><input id="cToken" placeholder="토큰 붙여넣기 (APP1~ 또는 eyJ...)"><button class="btn" id="cBtn">연동</button></div>'
+      + '<div id="cStatus" class="status"></div>' + manage + '</div>';
+    $('cBtn').addEventListener('click', () => connect(p));
+  } else {
+    const d = p.data || {}, temp = Number(d.temp);
+    const listings = d.listings || [], community = d.community || [];
+    box.innerHTML = '<div class="panel pad">'
+      + '<div class="d-head"><span class="d-no">' + esc(p.no) + '</span>'
+      + '<span class="d-nick">' + esc(p.name || '(닉네임 미연동)') + '</span>'
+      + (d.temp != null && !isNaN(temp) ? '<span class="d-temp">🌡️ ' + temp.toFixed(1) + '°C</span>' : '')
+      + '<span class="d-on">🟢 당근이지 연동됨</span>'
+      + '<button class="d-link" id="dCopy">토큰 복사</button>'
+      + '<button class="d-link red" id="dUnlink">해제</button></div>'
+      + '<div class="d-loc">📍 ' + esc(d.loc ? d.loc + (d.region ? ', ' + d.region : '') : '위치 미연동') + ' · 글 ' + listings.length + '개</div>'
+      + '<div class="d-btns">'
+      + '<button class="btn" id="dPost">+ 글 올리기</button>'
+      + '<button class="btn ghost" id="dBulkDel">🗑 글 삭제</button>'
+      + '<button class="btn ghost" id="dCommunity">+ 동네생활 글쓰기</button>'
+      + '<button class="btn ghost" id="dHood">동네 인증</button>'
+      + '<button class="btn ghost" id="dReload">새로고침</button></div>'
+      + '<div class="d-grid"><span class="k">토큰 바꾸기</span><div class="row"><input id="cToken" placeholder="새 토큰 붙여넣기 (APP1~ 또는 eyJ...)"><button class="btn ghost sm" id="cBtn">바꾸기</button></div></div>'
+      + '<div id="cStatus" class="status"></div>' + manage
+      + '<div class="d-sec">판매 글</div>'
+      + (listings.length ? listings.map((s, i) => saleCard(s, i)).join('') : '<div class="empty" style="margin-top:8px">연동되면 판매글이 떠요.</div>')
+      + '<div class="d-sec">동네생활 글</div>'
+      + (community.length ? community.map((c) => '<div class="sale"><div class="sale-b"><div class="sale-t">' + esc(c.title) + '</div><div class="sale-meta">' + esc(c.sub || '') + '</div></div></div>').join('')
+        : '<div class="empty" style="margin-top:8px">올린 동네생활 글이 없어요.</div>')
+      + '</div>';
+    $('cBtn').addEventListener('click', () => connect(p));
+    if (!(p.id in TOKENS)) api('/api/profiles/' + p.id).then((r) => { TOKENS[p.id] = r.profile.token || ''; }).catch(() => {});
+    $('dCopy').addEventListener('click', async () => {
+      let t = TOKENS[p.id];
+      if (t == null) { try { t = TOKENS[p.id] = (await api('/api/profiles/' + p.id)).profile.token || ''; } catch (err) { return toast('토큰을 불러오지 못했어요: ' + err.message); } }
+      copyText(t, '토큰을 복사했어요');
+    });
+    $('dUnlink').addEventListener('click', () => { if (confirm('이 프로필 연동을 해제할까요?')) { delete TOKENS[p.id]; patchProfile(p.id, { token: '', state: 'out' }, '연동을 해제했어요'); } });
+    $('dHood').addEventListener('click', () => openHood(p));
+    $('dPost').addEventListener('click', () => openPostForm(p));
+    $('dCommunity').addEventListener('click', () => openCommunityForm(p));
+    $('dBulkDel').addEventListener('click', () => openBulkDelete(p));
+    $('dReload').addEventListener('click', async () => {
+      await doAction(p.id, 'refresh', {}, '새로고침');
+      await loadProfiles();
+    });
+  }
+  if (admin) $('dManage').addEventListener('click', () => patchProfile(p.id, { no: $('dNo').value.trim() || p.no, staff_id: $('dStaff').value ? +$('dStaff').value : null }, '저장했어요'));
+}
+function saleCard(s, i) {
+  const img = safeImg(s.img);
+  return '<div class="sale"><div class="sale-img">' + (img ? '<img src="' + esc(img) + '" alt="">' : '🛍️') + '</div>'
+    + '<div class="sale-b"><div class="sale-t">' + esc(s.title || '제목 없음') + '</div>'
+    + '<div class="sale-p">' + esc(s.price || '') + '</div>'
+    + '<div class="sale-meta">' + esc(s.status || '판매중') + ' · 조회 ' + esc(s.views || 0) + ' · 관심 ' + esc(s.likes || 0) + ' · 채팅 ' + esc(s.chats || 0) + (s.loc ? '<br>📍 ' + esc(s.loc) : '') + '</div>'
+    + '<button class="sale-view" data-sale="' + i + '">내용보기</button>'
+    + '<div class="sale-btns"><button data-lact="bump" data-i="' + i + '">끌올</button><button data-lact="edit" data-i="' + i + '">수정</button><button data-lact="sold" data-i="' + i + '">거래완료</button><button data-lact="del" data-i="' + i + '">삭제</button></div>'
+    + '</div></div>';
+}
+$('detailBody').addEventListener('click', (e) => {
+  const v = e.target.closest('[data-sale]'); if (v) { openSale(+v.dataset.sale); return; }
+  const a = e.target.closest('[data-lact]'); if (a) saleAction(a.dataset.lact, +a.dataset.i);
+});
+// 판매글 버튼: 끌올 · 수정 · 거래완료 · 삭제
+async function saleAction(act, i) {
+  const p = curP(); const s = p?.data?.listings?.[i]; if (!p || !s) return;
+  const ref = { listing_index: i, listing_id: s.id ?? null, title: s.title || '' };
+  if (act === 'edit') { openEditForm(p, i, s); return; }
+  if (act === 'bump') { if (confirm('"' + (s.title || '이 글') + '"을 끌올할까요?')) doAction(p.id, 'bump', ref, '끌올'); return; }
+  if (act === 'sold') { if (confirm('"' + (s.title || '이 글') + '"을 거래완료로 바꿀까요?')) doAction(p.id, 'markSold', ref, '거래완료'); return; }
+  if (act === 'del') { if (confirm('"' + (s.title || '이 글') + '"을 삭제할까요? 당근에서도 지워져요. 되돌릴 수 없어요.')) doAction(p.id, 'deleteListing', ref, '글 삭제'); return; }
+}
+// 공통: 동작을 서버→개발자 엔진으로 넘기고 정직하게 알림
+async function doAction(profileId, action, params, label) {
+  try {
+    const r = await api('/api/profiles/' + profileId + '/action', { method: 'POST', body: { action, params } });
+    if (r.forwarded) toast(label + ' 요청을 보냈어요.');
+    else toast(label + ': 준비됐어요. 당근 전송은 개발자 연결 후 돼요.');
+    return r;
+  } catch (err) { toast(label + ' 실패: ' + err.message); return null; }
+}
+async function connect(p) {
+  const raw = $('cToken').value.trim();
+  if (!raw) return setStat('cStatus', 'err', '토큰을 붙여넣어 주세요.');
+  const data = decodeToken(raw);
+  if (!data) return setStat('cStatus', 'err', '토큰을 풀지 못했어요.');
+  const exp = tokenExp(data);
+  const body = { token: raw, state: exp && exp * 1000 > Date.now() ? 'in' : 'out' };
+  if (data.nick) body.name = data.nick;
+  delete TOKENS[p.id];
+  await patchProfile(p.id, body, '연동했어요');
+}
+let hoodP = null;
+function openHood(p) {
+  hoodP = p;
+  $('hoodNo').textContent = p.no;
+  const hoods = p.data?.hoods || [];
+  $('hoodBody').innerHTML = hoods.length ? hoods.map((h, i) => '<div class="hood-label">동네 ' + (i + 1) + (i === 0 ? ' (기본 동네)' : ' (2개 지역 쓰려면 · 선택)') + '</div>'
+    + '<div class="hood"><div class="hood-top"><span class="hood-name">' + esc(h.name) + '</span>' + (h.verified ? '<span class="hood-ok">✓ 인증됨 · ' + esc(h.at || '') + '</span>' : '<span class="d-off">미인증</span>') + '</div>'
+    + '<div class="hood-btns"><button data-hact="verify" data-i="' + i + '">인증 다시</button><button data-hact="change" data-i="' + i + '">동네 바꾸기</button></div></div>').join('')
+    : '<div class="empty" style="margin-top:8px">연동되면 동네 정보가 떠요. 아래에서 동네를 새로 인증할 수 있어요.</div>'
+  $('hoodBody').innerHTML += '<div class="hood-label">새 동네 인증</div><div class="row"><input id="hoodNew" placeholder="동네 이름 (예: 연산제1동)"><button class="btn sm" id="hoodAdd">인증</button></div>';
+  openModal('mdHood');
+}
+$('hoodBody').addEventListener('click', (e) => {
+  if (!hoodP) return;
+  const b = e.target.closest('[data-hact]');
+  if (b) {
+    const h = hoodP.data?.hoods?.[+b.dataset.i]; if (!h) return;
+    if (b.dataset.hact === 'verify') { if (confirm('"' + h.name + '" 동네를 다시 인증할까요?')) { doAction(hoodP.id, 'verifyHood', { name: h.name, index: +b.dataset.i }, '동네 인증'); closeModal('mdHood'); } }
+    else { const nn = prompt('"' + h.name + '"을 어느 동네로 바꿀까요?', ''); if (nn && nn.trim()) { doAction(hoodP.id, 'changeHood', { index: +b.dataset.i, name: nn.trim() }, '동네 바꾸기'); closeModal('mdHood'); } }
+    return;
+  }
+  if (e.target.id === 'hoodAdd') {
+    const nn = $('hoodNew').value.trim(); if (!nn) return toast('동네 이름을 넣어 주세요.');
+    doAction(hoodP.id, 'verifyHood', { name: nn }, '동네 인증'); closeModal('mdHood');
+  }
+});
+// 글 올리기 폼 (당근이지와 같은 칸)
+const POST_CATS = ['디지털기기','생활가전','가구/인테리어','생활/주방','유아동','유아도서','여성의류','여성잡화','남성패션/잡화','뷰티/미용','스포츠/레저','취미/게임/음반','도서','티켓/교환권','가공식품','반려동물용품','식물','기타 중고물품','삽니다'];
+let postP = null, postState = { cat: '', deal: '판매하기', hoods: [], photos: [] };
+function hoodNames(p) { const hs = p.data?.hoods || []; const n = hs.map((h) => h.name).filter(Boolean); if (n.length) return n; if (p.data?.loc) return [p.data.loc]; return []; }
+function openPostForm(p) {
+  postP = p; postState = { cat: '', deal: '판매하기', hoods: hoodNames(p).slice(), photos: [] };
+  renderPostForm('post'); openModal('mdPost');
+}
+function openEditForm(p, i, s) {
+  postP = p; postState = { cat: s.cat || '', deal: s.deal || '판매하기', hoods: hoodNames(p).slice(), photos: [], editIndex: i, editId: s.id ?? null };
+  renderPostForm('edit', s); openModal('mdPost');
+}
+function renderPostForm(mode, s) {
+  s = s || {};
+  const hs = hoodNames(postP);
+  $('postTitle').textContent = mode === 'edit' ? '글 수정' : '글 올리기';
+  $('postSub').textContent = postP.no + ' 프로필' + (mode === 'edit' ? ' 글을 고쳐요.' : '로 올려요.');
+  $('postBody').innerHTML =
+    '<label class="f">사진 (최대 10장)</label>'
+    + '<label class="photo-add" for="postPhotos">＋<span>사진</span></label>'
+    + '<input type="file" id="postPhotos" accept="image/*" multiple class="hidden">'
+    + '<div id="postPhotoList" class="photo-grid"></div>'
+    + '<label class="f">제목</label><input id="postTitleIn" placeholder="제목을 입력해 주세요" value="' + esc(s.title || '') + '">'
+    + '<label class="f">카테고리</label>'
+    + '<div class="row" style="gap:8px;margin-bottom:8px"><button type="button" class="btn ghost sm" id="catAuto" style="flex:1">🥕 당근 추천</button><button type="button" class="btn ghost sm" id="catManual" style="flex:1">직접 선택</button></div>'
+    + '<div id="catAutoNote" class="hint hidden">당근이 사진·제목을 보고 카테고리를 골라요 (올릴 때 자동). 앱에서 올리는 것과 같은 방식이에요.</div>'
+    + '<div id="postCats" style="display:flex;flex-wrap:wrap;gap:6px">'
+    + POST_CATS.map((c) => '<button type="button" class="chip" data-cat="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div>'
+    + '<label class="f">거래 방식</label><div class="row" style="gap:8px"><button type="button" class="btn" id="dealSell">판매하기</button><button type="button" class="btn ghost" id="dealGift">나눔하기</button></div>'
+    + '<div id="priceWrap"><label class="f">가격</label><div class="row"><input id="postPrice" inputmode="numeric" placeholder="가격 (원)" value="' + esc(s.price ? String(s.price).replace(/[^\d]/g, '') : '') + '"></div>'
+    + '<label class="tgl" style="margin-top:8px"><input type="checkbox" id="postNego"' + (s.nego ? ' checked' : '') + '><span class="sw"></span>가격 제안 받기</label></div>'
+    + '<label class="f">자세한 설명</label><textarea id="postDesc" rows="4" placeholder="올릴 내용을 적어 주세요" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;resize:vertical">' + esc(s.desc || '') + '</textarea>'
+    + (hs.length ? '<label class="f">올릴 동네</label><div id="postHoods" style="display:flex;flex-wrap:wrap;gap:6px">'
+      + hs.map((h) => '<button type="button" class="chip on" data-hood="' + esc(h) + '">' + esc(h) + '</button>').join('') + '</div>'
+      + '<div class="hint">' + esc(hs.join('·')) + ' 동네에 올라가요.</div>' : '<div class="hint">인증된 동네가 없어요. 동네 인증을 먼저 해 주세요.</div>');
+  // 카테고리 선택
+  postState.catMode = s.category_mode === 'auto' ? 'auto' : 'manual';
+  const paint = () => {
+    $('postCats').querySelectorAll('[data-cat]').forEach((b) => b.classList.toggle('on', b.dataset.cat === postState.cat));
+    $('dealSell').className = 'btn' + (postState.deal === '판매하기' ? '' : ' ghost');
+    $('dealGift').className = 'btn' + (postState.deal === '나눔하기' ? '' : ' ghost');
+    $('priceWrap').style.display = postState.deal === '나눔하기' ? 'none' : '';
+    $('catAuto').className = 'btn sm' + (postState.catMode === 'auto' ? '' : ' ghost');
+    $('catManual').className = 'btn sm' + (postState.catMode === 'manual' ? '' : ' ghost');
+    $('postCats').classList.toggle('hidden', postState.catMode === 'auto');
+    $('catAutoNote').classList.toggle('hidden', postState.catMode !== 'auto');
+    $('postHoods') && $('postHoods').querySelectorAll('[data-hood]').forEach((b) => b.classList.toggle('on', postState.hoods.includes(b.dataset.hood)));
+  };
+  if (s.cat) postState.cat = s.cat;
+  paint();
+  $('catAuto').addEventListener('click', () => { postState.catMode = 'auto'; paint(); });
+  $('catManual').addEventListener('click', () => { postState.catMode = 'manual'; paint(); });
+  $('postCats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (b) { postState.cat = b.dataset.cat; paint(); } });
+  $('dealSell').addEventListener('click', () => { postState.deal = '판매하기'; paint(); });
+  $('dealGift').addEventListener('click', () => { postState.deal = '나눔하기'; paint(); });
+  if ($('postHoods')) $('postHoods').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-hood]'); if (!b) return;
+    const h = b.dataset.hood; const i = postState.hoods.indexOf(h);
+    if (i >= 0) postState.hoods.splice(i, 1); else postState.hoods.push(h); paint();
+  });
+  $('postPhotos').addEventListener('change', async () => { await addPhotos($('postPhotos').files, postState.photos, $('postPhotoList')); $('postPhotos').value = ''; });
+  $('postPhotoList').addEventListener('click', (e) => { const b = e.target.closest('[data-rmphoto]'); if (b) { postState.photos.splice(+b.dataset.rmphoto, 1); renderPhotoGrid($('postPhotoList'), postState.photos); } });
+  $('postSubmit').textContent = mode === 'edit' ? '수정하기' : '올리기';
+  $('postSubmit').onclick = () => submitPost(mode);
+}
+function fileToDataUrl(f) { return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(f); }); }
+async function submitPost(mode) {
+  const title = $('postTitleIn').value.trim();
+  if (!title) return toast('제목을 넣어 주세요.');
+  const auto = postState.catMode === 'auto';
+  if (!auto && !postState.cat) return toast('카테고리를 고르거나 "당근 추천"을 눌러 주세요.');
+  const params = {
+    title, category: auto ? '' : postState.cat, category_mode: auto ? 'auto' : 'manual', deal: postState.deal,
+    price: postState.deal === '나눔하기' ? 0 : (parseInt(($('postPrice').value || '').replace(/[^\d]/g, ''), 10) || 0),
+    nego: !!($('postNego') && $('postNego').checked),
+    desc: $('postDesc').value, hoods: postState.hoods, photos: postState.photos,
+  };
+  if (mode === 'edit') { params.listing_index = postState.editIndex; params.listing_id = postState.editId; }
+  closeModal('mdPost');
+  await doAction(postP.id, mode === 'edit' ? 'editListing' : 'post', params, mode === 'edit' ? '글 수정' : '글 올리기');
+}
+// 동네생활 글쓰기
+function openCommunityForm(p) {
+  postP = p;
+  $('postTitle').textContent = '동네생활 글쓰기';
+  $('postSub').textContent = p.no + ' 프로필로 올려요.';
+  $('postBody').innerHTML = '<label class="f">내용</label><textarea id="commText" rows="5" placeholder="동네생활에 올릴 내용을 적어 주세요" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;resize:vertical"></textarea>'
+    + '<label class="f">사진 (선택)</label><input type="file" id="commPhotos" accept="image/*" multiple><div id="commPhotoList" class="hint"></div>';
+  postState = { photos: [] };
+  $('commPhotos').addEventListener('change', async () => {
+    const files = [...$('commPhotos').files].slice(0, 10); postState.photos = [];
+    for (const f of files) postState.photos.push(await fileToDataUrl(f));
+    $('commPhotoList').textContent = postState.photos.length ? postState.photos.length + '장 선택됨' : '';
+  });
+  $('postSubmit').textContent = '올리기';
+  $('postSubmit').onclick = async () => {
+    const text = $('commText').value.trim(); if (!text) return toast('내용을 넣어 주세요.');
+    closeModal('mdPost');
+    await doAction(p.id, 'communityPost', { text, photos: postState.photos }, '동네생활 글쓰기');
+  };
+  openModal('mdPost');
+}
+// 여러 글 골라 삭제
+function openBulkDelete(p) {
+  const listings = p.data?.listings || [];
+  $('postTitle').textContent = '글 삭제';
+  $('postSub').textContent = '지울 글을 고르세요. 당근에서도 지워져요.';
+  $('postBody').innerHTML = listings.length ? listings.map((s, i) =>
+    '<label class="tgl" style="display:flex;margin:8px 0"><input type="checkbox" data-del="' + i + '"><span class="sw"></span>' + esc(s.title || ('글 ' + (i + 1))) + '</label>').join('')
+    : '<div class="empty">삭제할 판매글이 없어요.</div>';
+  $('postSubmit').textContent = '고른 글 삭제';
+  $('postSubmit').onclick = async () => {
+    const idx = [...$('postBody').querySelectorAll('[data-del]:checked')].map((c) => +c.dataset.del);
+    if (!idx.length) return toast('지울 글을 골라 주세요.');
+    if (!confirm(idx.length + '개 글을 삭제할까요? 되돌릴 수 없어요.')) return;
+    closeModal('mdPost');
+    await doAction(p.id, 'deleteListings', { indexes: idx }, idx.length + '개 글 삭제');
+  };
+  openModal('mdPost');
+}
+function openSale(i) {
+  const s = curP()?.data?.listings?.[i]; if (!s) return;
+  const img = safeImg(s.img);
+  $('saleBody').innerHTML = '<div class="modal-title">' + esc(s.title || '') + '</div>'
+    + '<div style="display:flex;gap:16px;margin-top:12px;flex-wrap:wrap"><div class="sale-img">' + (img ? '<img src="' + esc(img) + '" alt="">' : '🛍️') + '</div>'
+    + '<div style="flex:1;min-width:160px"><div class="sale-p">' + esc(s.price || '') + '</div>'
+    + '<div class="sale-meta">' + esc(s.status || '판매중') + ' · 조회 ' + esc(s.views || 0) + ' · 관심 ' + esc(s.likes || 0) + ' · 채팅 ' + esc(s.chats || 0) + (s.loc ? '<br>📍 ' + esc(s.loc) : '') + '</div>'
+    + (s.desc ? '<div style="margin-top:10px;font-size:13px;color:#4b5563;white-space:pre-wrap">' + esc(s.desc) + '</div>' : '') + '</div></div>';
+  openModal('mdSale');
+}
+
+// 복사: 바로 복사 → 안 되면 옛 방식 → 그래도 안 되면 직접 복사 창
+const TOKENS = {};
+function copyText(t, okMsg) {
+  const fallback = () => {
+    const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch {}
+    ta.remove();
+    if (ok) toast(okMsg);
+    else { $('copyBox').value = t; openModal('mdCopy'); setTimeout(() => { $('copyBox').focus(); $('copyBox').select(); }, 50); }
+  };
+  try { navigator.clipboard.writeText(t).then(() => toast(okMsg), fallback); } catch { fallback(); }
+}
+
+// ---------- 프로필별 프록시 ----------
+function renderProxy() {
+  const p = curP(), box = $('proxyBox');
+  if (!p) { box.innerHTML = '<div class="empty">프로필을 고르세요.</div>'; return; }
+  box.innerHTML = '<div class="d-proxy"><span style="width:42px;font-weight:700;font-size:13px">' + esc(p.no) + '</span>'
+    + '<input id="pxIn" placeholder="ip:port (비우면 직접 연결)" value="' + esc(p.proxy) + '">'
+    + '<button class="btn sm" id="pxSave">저장</button>'
+    + '<span class="d-proxy-s' + (p.proxy ? ' on' : '') + '">' + (p.proxy ? '전용 프록시' : '직접 연결') + '</span></div>';
+  $('pxSave').addEventListener('click', () => {
+    let v = $('pxIn').value.trim(); if (v && !/^\w+:\/\//.test(v)) v = 'http://' + v;
+    patchProfile(p.id, { proxy: v }, v ? '프록시를 저장했어요' : '직접 연결로 바꿨어요');
+  });
+  $('pxIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pxSave').click(); });
+}
+
+// ---------- 채팅 ----------
+let lastUnreadTotal = -1, muted = true;
+try { muted = localStorage.getItem('om_muted') !== '0'; } catch {}
+function paintMute() { $('muteBtn').textContent = muted ? '🔇' : '🔔'; $('muteBtn').classList.toggle('on', !muted); $('muteBtn').title = muted ? '새 채팅 소리 꺼짐' : '새 채팅 소리 켜짐'; }
+paintMute();
+$('muteBtn').addEventListener('click', () => { muted = !muted; try { localStorage.setItem('om_muted', muted ? '1' : '0'); } catch {} paintMute(); if (!muted) beep(); });
+function beep() { try { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = .08; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .18); } catch {} }
+
+const chatKey = (c) => c.profile_id + '|' + c.from_name;
+async function loadChats() {
+  try {
+    const d = await api('/api/chats');
+    CHATS = d.chats;
+    const total = CHATS.reduce((a, c) => a + (c.unread || 0), 0);
+    if (lastUnreadTotal >= 0 && total > lastUnreadTotal && !muted) beep();
+    lastUnreadTotal = total;
+    $('chatDot').textContent = total; $('chatDot').classList.toggle('hidden', !total);
+    renderChats();
+  } catch {}
+}
+function renderChatAccts() {
+  const box = $('chatAccts'); if (!box) return;
+  const unreadOf = (pid) => CHATS.filter((c) => c.profile_id === pid).reduce((a, c) => a + (c.unread || 0), 0);
+  const countOf = (pid) => CHATS.filter((c) => c.profile_id === pid).length;
+  // 채팅이 있는 프로필 + 내 담당(연동된) 프로필
+  const ids = new Set(CHATS.map((c) => c.profile_id));
+  const profs = PROFILES.filter((p) => p.linked || ids.has(p.id));
+  const unlinked = PROFILES.filter((p) => !p.linked).length;
+  // 전체
+  let h = '<button class="acct' + (chatAcct === null ? ' on all' : ' all') + '" data-acct="all">'
+    + '<span class="a-top">전체</span><span class="a-sub">(' + CHATS.length + ')</span></button>';
+  // 계정별
+  h += profs.map((p) => {
+    const u = unreadOf(p.id), c = countOf(p.id);
+    return '<button class="acct' + (chatAcct === p.id ? ' on' : '') + '" data-acct="' + p.id + '">'
+      + '<span class="a-top"><span class="dot ' + esc(p.state) + '"></span>' + esc(p.name || p.no)
+      + (u ? '<span class="ab">' + u + '</span>' : '') + '</span>'
+      + '<span class="a-sub">' + esc(p.no) + ' · ' + c + '</span></button>';
+  }).join('');
+  // 미연결 (안내용, 누르면 안 됨)
+  if (unlinked) h += '<div class="acct off"><span class="a-top">미연결</span><span class="a-sub">' + unlinked + '</span></div>';
+  box.innerHTML = h;
+}
+function renderChats() {
+  const q = $('chatFind').value.trim();
+  const inAcct = (c) => chatAcct === null || c.profile_id === chatAcct;
+  const scoped = CHATS.filter(inAcct);
+  $('chAll').textContent = scoped.length;
+  $('chUnread').textContent = scoped.filter((c) => c.unread).length;
+  $('chNoReply').textContent = scoped.filter((c) => !c.last_me).length;
+  renderChatAccts();
+  const list = scoped.filter((c) => (chatFilter === 'all' || (chatFilter === 'unread' ? c.unread : !c.last_me))
+    && (!q || (c.from_name + c.msg).includes(q)));
+  $('chatList').innerHTML = list.length ? list.map((c) =>
+    '<div class="ci' + (chatSel === chatKey(c) ? ' on' : '') + '" data-k="' + esc(chatKey(c)) + '">'
+    + '<div class="ci-av">🙂</div>'
+    + '<div class="ci-body"><div class="ci-top"><span class="ci-name">' + esc(c.from_name || '(이름 없음)') + '</span>'
+    + '<span class="ci-sub">' + esc(fmtTime(c.last_at)) + '</span><span class="ci-slot">' + esc(c.profile_no) + '</span></div>'
+    + '<div class="ci-msg">' + (c.last_me ? '나: ' : '') + esc(c.msg) + '</div></div>'
+    + (c.unread ? '<div class="ci-badge">' + c.unread + '</div>' : '') + '</div>').join('')
+    : '<div style="color:#b9bdc6;font-size:13px;text-align:center;padding:50px 20px;line-height:1.6">' + (CHATS.length ? '조건에 맞는 채팅이 없어요.' : '연동된 채팅이 없어요.<br>프로필을 연동하면 채팅이 여기 떠요.') + '</div>';
+}
+document.querySelectorAll('.chip[data-f]').forEach((b) => b.addEventListener('click', () => {
+  chatFilter = b.dataset.f; document.querySelectorAll('.chip[data-f]').forEach((x) => x.classList.toggle('on', x === b)); renderChats();
+}));
+$('chatAccts').addEventListener('click', (e) => { const b = e.target.closest('[data-acct]'); if (!b) return; chatAcct = b.dataset.acct === 'all' ? null : +b.dataset.acct; renderChats(); });
+$('chatFind').addEventListener('input', renderChats);
+$('chatList').addEventListener('click', (e) => { const r = e.target.closest('.ci'); if (r) { chatSel = r.dataset.k; renderChats(); openRoom(); } });
+
+let roomMsgs = [];
+async function openRoom(keepDraft) {
+  const c = CHATS.find((x) => chatKey(x) === chatSel);
+  const box = $('chatRoom');
+  if (!c) { box.innerHTML = '<div class="cr-empty">왼쪽에서 채팅방을 선택하세요</div>'; return; }
+  const draft = keepDraft && $('crText') ? $('crText').value : '';
+  try { roomMsgs = (await api('/api/chats/messages?profile_id=' + c.profile_id + '&from=' + encodeURIComponent(c.from_name))).messages; } catch (err) { toast(err.message); }
+  box.innerHTML = '<div class="cr-head"><div class="avatar-sm">🙂</div><b>' + esc(c.from_name) + '</b><span class="ci-slot">' + esc(c.profile_no) + '</span>'
+    + '<button class="cr-report" id="crReport">🚨 신고</button></div>'
+    + '<div class="cr-msgs" id="crMsgs">' + (roomMsgs.length ? roomMsgs.map((m) =>
+      '<div class="bubble-row' + (m.me ? ' me' : '') + '"><div class="bubble">' + esc(m.msg) + '</div><span class="bt">' + esc(fmtClock(m.created_at)) + '</span></div>').join('')
+      : '<div class="cr-empty">연동되면 대화 내용이 떠요</div>') + '</div>'
+    + '<div class="cr-input"><textarea id="crText" placeholder="메시지를 입력해주세요" maxlength="1000"></textarea>'
+    + '<div class="cr-tools"><button class="tb" id="tPhoto" title="사진">🖼️</button><button class="tb" id="tTpl" title="답변 템플릿">📄</button>'
+    + '<button class="tb" id="tEmoji" title="이모지">🙂</button><button class="tb" id="tAI" title="AI 답변">✨</button>'
+    + '<span class="count" id="crCount">0/1000</span><button class="btn" id="crSend">전송</button>'
+    + '<div class="emoji-pop hidden" id="emojiPop">' + ['😊','😂','🙏','👍','❤️','😅','🥰','😭','🙇','✨','📦','💰','⏰','📍','✅','❌'].map((x) => '<button>' + x + '</button>').join('') + '</div>'
+    + '</div></div>';
+  const t = $('crText'); t.value = draft;
+  const cnt = () => { $('crCount').textContent = t.value.length + '/1000'; }; cnt();
+  t.addEventListener('input', cnt);
+  t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(c); } });
+  $('crSend').addEventListener('click', () => sendMsg(c));
+  $('crReport').addEventListener('click', () => toast(SOON));
+  $('tPhoto').addEventListener('click', () => $('photoInput').click());
+  $('tTpl').addEventListener('click', () => openModal('mdTpl'));
+  $('tEmoji').addEventListener('click', () => $('emojiPop').classList.toggle('hidden'));
+  $('emojiPop').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; t.value += b.textContent; cnt(); $('emojiPop').classList.add('hidden'); t.focus(); });
+  $('tAI').addEventListener('click', () => {
+    $('aiModalMsg').innerHTML = AI_ON ? 'AI 키는 연결돼 있어요.<br>AI 답변 만들기는 당근 연결(개발 중)이 붙으면 켜져요.' : 'AI 사용하기가 꺼져 있어요.<br>AI 연동에서 켜 주세요.';
+    openModal('mdAI');
+  });
+  const ms = $('crMsgs'); ms.scrollTop = ms.scrollHeight;
+  if (c.unread) { try { await api('/api/chats/read', { method: 'POST', body: { profile_id: c.profile_id, from: c.from_name } }); c.unread = 0; renderChats(); loadNotis(); loadProfiles(); } catch {} }
+}
+async function sendMsg(c) {
+  const t = $('crText'); const text = t.value.trim(); if (!text) return;
+  try {
+    const r = await api('/api/chats/send', { method: 'POST', body: { profile_id: c.profile_id, to: c.from_name, text } });
+    t.value = '';
+    if (!r.delivered) toast('기록은 남겼어요. 실제 전송은 ' + SOON);
+    await loadChats(); await openRoom(); loadNotis(); loadProfiles();
+  } catch (err) { toast(err.message); }
+}
+async function sendPhoto(c, file) {
+  if (!c || !file) return;
+  try {
+    const enc = await new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 1280; let w = img.width, h = img.height;
+        if (w > max || h > max) { const r = Math.min(max / w, max / h); w = Math.round(w * r); h = Math.round(h * r); }
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        res({ url: cv.toDataURL('image/jpeg', 0.85), w, h });
+      };
+      img.onerror = () => rej(new Error('이미지를 읽지 못했어요'));
+      img.src = URL.createObjectURL(file);
+    });
+    const r = await api('/api/chats/send', { method: 'POST', body: { profile_id: c.profile_id, to: c.from_name, photo: enc.url, w: enc.w, h: enc.h } });
+    if (!r.delivered) toast('사진 기록은 남겼어요. 실제 전송은 ' + SOON);
+    await loadChats(); await openRoom(); loadNotis(); loadProfiles();
+  } catch (err) { toast('사진 처리 실패: ' + (err.message || err)); }
+}
+$('photoInput').addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  $('photoInput').value = '';
+  const c = CHATS.find((x) => chatKey(x) === chatSel);
+  if (!c) { toast('채팅방을 먼저 여세요.'); return; }
+  if (file) sendPhoto(c, file);
+});
+$('readBtn').addEventListener('click', async () => {
+  const c = CHATS.find((x) => chatKey(x) === chatSel);
+  if (!c) return toast('읽음처리할 채팅방을 먼저 고르세요.');
+  await api('/api/chats/read', { method: 'POST', body: { profile_id: c.profile_id, from: c.from_name } });
+  toast('읽음처리했어요'); loadChats(); loadNotis(); loadProfiles();
+});
+$('addrForm').addEventListener('submit', (e) => {
+  e.preventDefault(); const q = $('addrQ').value.trim(); if (!q) return;
+  window.open('https://map.naver.com/p/search/' + encodeURIComponent(q), '_blank', 'noopener');
+});
+let memoT;
+$('chatMemo').addEventListener('input', () => {
+  $('memoStat').textContent = '저장 중…'; clearTimeout(memoT);
+  memoT = setTimeout(async () => {
+    try { await api('/api/me/memo', { method: 'PUT', body: { memo: $('chatMemo').value } }); ME.memo = $('chatMemo').value; $('memoStat').textContent = '저장됨 ✓ (내 아이디에 저장돼서 어느 PC에서든 보여요)'; }
+    catch (err) { $('memoStat').textContent = '저장 못 함: ' + err.message; }
+  }, 700);
+});
+
+// ---------- 알림 ----------
+const fmtTime = (t) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtClock = (t) => new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+let ALERTS = [], alertFilter = 'need';
+async function loadNotis() {
+  try {
+    ALERTS = (await api('/api/alerts')).alerts;
+    const need = ALERTS.filter((a) => !a.checked).length;
+    $('notiDot').textContent = need; $('notiDot').classList.toggle('hidden', !need);
+    $('ntNeed').textContent = need; $('ntDone').textContent = ALERTS.length - need; $('ntAll').textContent = ALERTS.length;
+    renderAlerts();
+  } catch {}
+}
+function renderAlerts() {
+  const list = ALERTS.filter((a) => alertFilter === 'all' || (alertFilter === 'need' ? !a.checked : a.checked));
+  $('notiList').innerHTML = list.length ? list.map((a) =>
+    '<div class="nt' + (a.checked ? ' done' : '') + '"><span class="nt-dot"></span><div class="nt-body"><div class="nt-top">'
+    + '<span class="nt-slot">' + esc(a.profile_no) + (a.profile_name ? ' (' + esc(a.profile_name) + ')' : '') + '</span>'
+    + '<span class="nt-from">' + esc(a.alert_type) + '</span>'
+    + '<span class="nt-time">' + esc(fmtTime(a.created_at)) + '</span></div>'
+    + (a.msg ? '<div class="nt-msg">' + esc(a.msg) + '</div>' : '') + '</div>'
+    + '<button class="btn ghost sm" data-prof="' + a.profile_id + '">글 보기</button>'
+    + (a.checked ? '' : '<button class="btn ghost sm" data-check="' + a.id + '">확인</button>') + '</div>').join('')
+    : '<div class="noti-empty">' + (alertFilter === 'need' ? '확인할 알림이 없어요.' : '알림이 없어요.') + '<br>미노출 의심·이용정지 같은 알림이 생기면 여기와 폰으로 와요.</div>';
+}
+document.querySelectorAll('.chip[data-nf]').forEach((b) => b.addEventListener('click', () => {
+  alertFilter = b.dataset.nf; document.querySelectorAll('.chip[data-nf]').forEach((x) => x.classList.toggle('on', x === b)); renderAlerts();
+}));
+$('ntCheckAll').addEventListener('click', async () => { await api('/api/alerts/check-all', { method: 'POST' }); loadNotis(); });
+$('notiList').addEventListener('click', async (e) => {
+  const c = e.target.closest('[data-check]');
+  if (c) { await api('/api/alerts/' + c.dataset.check + '/check', { method: 'POST' }); loadNotis(); return; }
+  const pr = e.target.closest('[data-prof]');
+  if (pr) { pfSel = +pr.dataset.prof; showView('dash'); renderProfiles(); }
+});
+$('notiReload').addEventListener('click', loadNotis);
+setInterval(() => {
+  if (!ME || document.hidden) return;
+  loadChats(); if (curView === 'noti') loadNotis();
+  if (curView === 'chat' && chatSel && !($('crText') && $('crText').value)) openRoom(true);
+}, 15000);
+
+// ---------- 업로드 관리 ----------
+let upTab = 'bulk', buLock = null, buState = { cat: '', deal: '판매하기', photos: [], sel: new Set(), cards: null };
+function openUpload() { switchUp(upTab); }
+function switchUp(t) {
+  upTab = t;
+  document.querySelectorAll('[data-up]').forEach((b) => b.classList.toggle('on', b.dataset.up === t));
+  $('up-bulk').classList.toggle('hidden', t !== 'bulk');
+  $('up-list').classList.toggle('hidden', t !== 'list');
+  $('upHead').textContent = t === 'bulk' ? '여러개 업로드' : '예약 게시글';
+  $('upSub').textContent = t === 'bulk' ? '글을 만들어 두고 올릴 시간을 정하면 그 시간에 자동으로 올라가요. 여러 프로필에 한 번에 예약할 수도 있어요.' : '예약해 둔 글 목록이에요. 정한 시간이 되면 자동으로 올라가요.';
+  if (t === 'bulk') renderBulk(); else loadScheduled();
+}
+// 사진 미리보기 공통 (state.photos 배열, listEl 에 썸네일)
+function renderPhotoGrid(listEl, photos) {
+  listEl.innerHTML = photos.map((src, i) =>
+    '<div class="photo-thumb"><img src="' + esc(src) + '" alt=""><button type="button" data-rmphoto="' + i + '">×</button></div>').join('');
+}
+async function addPhotos(fileList, photos, listEl) {
+  const fs = [...fileList].slice(0, 10 - photos.length);
+  for (const f of fs) { const d = await fileToDataUrl(f); if (d) photos.push(d); }
+  renderPhotoGrid(listEl, photos);
+}
+let bulkInit = false;
+function renderBulk() {
+  if (!bulkInit) {
+    bulkInit = true;
+    $('buCats').innerHTML = POST_CATS.map((c) => '<button type="button" class="chip" data-bcat="' + esc(c) + '">' + esc(c) + '</button>').join('');
+    // 시/분 채우기
+    $('buHour').innerHTML = Array.from({ length: 12 }, (_, i) => '<option>' + (i + 1) + '</option>').join('');
+    $('buMin').innerHTML = Array.from({ length: 12 }, (_, i) => '<option>' + String(i * 5).padStart(2, '0') + '</option>').join('');
+    const today = new Date(); $('buDate').value = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    buState.catMode = 'manual';
+    const paint = () => {
+      $('buCats').querySelectorAll('[data-bcat]').forEach((b) => b.classList.toggle('on', b.dataset.bcat === buState.cat));
+      $('buSell').className = 'btn' + (buState.deal === '판매하기' ? '' : ' ghost');
+      $('buGift').className = 'btn' + (buState.deal === '나눔하기' ? '' : ' ghost');
+      $('buPriceWrap').style.display = buState.deal === '나눔하기' ? 'none' : '';
+      $('buCatAuto').className = 'btn sm' + (buState.catMode === 'auto' ? '' : ' ghost');
+      $('buCatManual').className = 'btn sm' + (buState.catMode === 'manual' ? '' : ' ghost');
+      $('buCats').classList.toggle('hidden', buState.catMode === 'auto');
+      $('buCatNote').classList.toggle('hidden', buState.catMode !== 'auto');
+    };
+    $('buCatAuto').addEventListener('click', () => { buState.catMode = 'auto'; paint(); });
+    $('buCatManual').addEventListener('click', () => { buState.catMode = 'manual'; paint(); });
+    $('buCats').addEventListener('click', (e) => { const b = e.target.closest('[data-bcat]'); if (b) { buState.cat = b.dataset.bcat; paint(); } });
+    $('buSell').addEventListener('click', () => { buState.deal = '판매하기'; paint(); });
+    $('buGift').addEventListener('click', () => { buState.deal = '나눔하기'; paint(); });
+    $('buPhotos').addEventListener('change', async () => { await addPhotos($('buPhotos').files, buState.photos, $('buPhotoList')); $('buPhotos').value = ''; });
+    $('buPhotoList').addEventListener('click', (e) => { const b = e.target.closest('[data-rmphoto]'); if (b) { buState.photos.splice(+b.dataset.rmphoto, 1); renderPhotoGrid($('buPhotoList'), buState.photos); } });
+    $('buLater').addEventListener('change', () => $('buWhenWrap').classList.toggle('hidden', !$('buLater').checked));
+    $('buNow').addEventListener('change', () => $('buWhenWrap').classList.toggle('hidden', $('buNow').checked));
+    $('buFind').addEventListener('input', paintBuProfiles);
+    $('buAll').addEventListener('click', () => { const vis = PROFILES.filter((p) => p.linked); const allSel = vis.every((p) => buState.sel.has(p.id)); vis.forEach((p) => allSel ? buState.sel.delete(p.id) : buState.sel.add(p.id)); paintBuProfiles(); });
+    $('buProfiles').addEventListener('click', (e) => { if (buLock != null) return; const r = e.target.closest('[data-bp]'); if (!r) return; const id = +r.dataset.bp; buState.sel.has(id) ? buState.sel.delete(id) : buState.sel.add(id); paintBuProfiles(); });
+    $('upPick').addEventListener('click', (e) => {
+      if (e.target.closest('#upOther')) { pickUnlock(); return; }
+      const b = e.target.closest('[data-pk]'); if (!b) return;
+      if (b.dataset.pk !== 'all') pickLock(+b.dataset.pk);
+    });
+    $('buGenPlain').addEventListener('click', () => genCards(false));
+    $('buGenAI').addEventListener('click', () => genCards(true));
+    $('buSubmit').addEventListener('click', submitBulk);
+    paint();
+  }
+  renderUpPick();
+  paintBuProfiles();
+}
+function renderUpPick() {
+  const box = $('upPick'); if (!box) return;
+  const profs = PROFILES.filter((p) => p.linked);
+  if (buLock != null) {
+    const p = PROFILES.find((x) => x.id === buLock) || { no: buLock, name: '', state: '' };
+    box.innerHTML = '<div class="pk-h">올릴 프로필</div><div class="pk-lock">'
+      + '<span class="lk">📌 ' + esc(p.no) + (p.name ? ' ' + esc(p.name) : '') + ' 에 올리는 중</span>'
+      + '<button class="btn ghost sm" id="upOther">다른 프로필 선택하기</button></div>';
+  } else {
+    box.innerHTML = '<div class="pk-h">올릴 프로필 먼저 고르기</div><div class="pk-chips">'
+      + '<button class="pk on" data-pk="all">전체</button>'
+      + profs.map((p) => '<button class="pk" data-pk="' + p.id + '"><span class="dot ' + esc(p.state) + '"></span>' + esc(p.no) + (p.name ? ' ' + esc(p.name) : '') + '</button>').join('')
+      + '</div>' + (profs.length ? '' : '<div class="hint" style="margin-top:8px">연동된 프로필이 없어요. 대시보드에서 먼저 연동하세요.</div>');
+  }
+  // ② 칸: 잠겼으면 검색·전체선택 숨김
+  const col2find = $('buFind'), col2allRow = $('buAll') ? $('buAll').parentElement : null;
+  if (col2find) col2find.classList.toggle('hidden', buLock != null);
+  if (col2allRow) col2allRow.classList.toggle('hidden', buLock != null);
+}
+function pickLock(id) {
+  buLock = id;
+  buState.sel = new Set([id]);
+  buState.cards = null;
+  renderUpPick(); paintBuProfiles(); renderCards();
+}
+function pickUnlock() {
+  buLock = null;
+  buState.sel.clear();
+  buState.cards = null;
+  renderUpPick(); paintBuProfiles(); renderCards();
+}
+function paintBuProfiles() {
+  const q = $('buFind').value.trim();
+  const list = (buLock != null
+    ? PROFILES.filter((p) => p.id === buLock)
+    : PROFILES.filter((p) => p.linked && (!q || (p.no + p.name).includes(q))));
+  $('buProfiles').innerHTML = list.length ? list.map((p) =>
+    '<label style="display:flex;align-items:center;gap:8px;padding:7px 0;cursor:pointer" data-bp="' + p.id + '"><input type="checkbox"' + (buState.sel.has(p.id) ? ' checked' : '') + ' style="pointer-events:none">'
+    + '<span class="pf-dot ' + esc(p.state) + '"></span><b style="font-size:12.5px">' + esc(p.no) + '</b>' + (p.name ? '<span class="hint">' + esc(p.name) + '</span>' : '') + '</label>').join('')
+    : '<div class="hint">연동된 프로필이 없어요. 대시보드에서 먼저 연동하세요.</div>';
+  $('buCount').textContent = buState.sel.size + '개 선택';
+}
+// AI 글쓰기: 프로필마다 카드 만들기
+function genCards(ai) {
+  const ids = [...buState.sel];
+  if (!ids.length) { setStat('buStat', 'err', '먼저 ②에서 올릴 프로필을 골라 주세요.'); return; }
+  const title = $('buTitle').value.trim(), desc = $('buDesc').value;
+  if (!title) { setStat('buStat', 'err', '먼저 ①에서 제목을 넣어 주세요.'); return; }
+  buState.cards = ids.map((id) => { const p = PROFILES.find((x) => x.id === id); return { id, no: p ? p.no : id, name: p ? p.name : '', title, desc, ai }; });
+  renderCards();
+  setStat('buStat', ai ? '' : '', '');
+  if (ai) toast(AI_ON ? 'AI가 올릴 때 프로필마다 다르게 써 줘요 (엔진 연결 후).' : 'AI 생성은 AI 연동에서 키를 넣어야 써요. 지금은 같은 글로 카드가 만들어졌어요.');
+}
+function renderCards() {
+  if (!buState.cards) { $('buCards').innerHTML = ''; return; }
+  $('buCards').innerHTML = buState.cards.map((c, i) =>
+    '<div class="ucard"><div class="cn">' + esc(c.no) + (c.name ? ' · ' + esc(c.name) : '') + (c.ai ? ' <span class="pf-link" style="color:#7a3ff2;background:#f3eefc">✨AI</span>' : '') + '</div>'
+    + '<input data-ci="' + i + '" data-cf="title" value="' + esc(c.title) + '" placeholder="제목">'
+    + '<textarea data-ci="' + i + '" data-cf="desc" rows="2" placeholder="내용">' + esc(c.desc) + '</textarea></div>').join('')
+    + '<button class="btn ghost sm" id="buClearCards">카드 지우기</button>';
+}
+$('buCards').addEventListener('input', (e) => {
+  const el = e.target.closest('[data-ci]'); if (!el || !buState.cards) return;
+  buState.cards[+el.dataset.ci][el.dataset.cf] = el.value;
+});
+$('buCards').addEventListener('click', (e) => { if (e.target.id === 'buClearCards') { buState.cards = null; renderCards(); } });
+function buBaseParams() {
+  const auto = buState.catMode === 'auto';
+  return { category: auto ? '' : buState.cat, category_mode: auto ? 'auto' : 'manual', deal: buState.deal, price: buState.deal === '나눔하기' ? 0 : (parseInt(($('buPrice').value || '').replace(/[^\d]/g, ''), 10) || 0), nego: $('buNego').checked, two_region: $('buTwo').checked, photos: buState.photos };
+}
+function buRunAt() {
+  if (!$('buLater').checked) return 0;
+  const d = $('buDate').value; if (!d) return -1;
+  let h = parseInt($('buHour').value, 10) % 12; if ($('buAmPm').value === '오후') h += 12;
+  const dt = new Date(d + 'T' + String(h).padStart(2, '0') + ':' + $('buMin').value + ':00');
+  return dt.getTime();
+}
+async function submitBulk() {
+  if (buState.catMode !== 'auto' && !buState.cat) return setStat('buStat', 'err', '카테고리를 고르거나 "당근 추천"을 눌러 주세요.');
+  const run_at = buRunAt();
+  if (run_at === -1) return setStat('buStat', 'err', '올릴 날짜를 정해 주세요.');
+  if (run_at && run_at <= Date.now()) return setStat('buStat', 'err', '예약 시간은 지금보다 뒤여야 해요.');
+  const base = buBaseParams();
+  let bodyReq, count;
+  if (buState.cards && buState.cards.length) {
+    // 프로필마다 다른 글
+    for (const c of buState.cards) if (!c.title.trim()) return setStat('buStat', 'err', '모든 카드에 제목을 넣어 주세요.');
+    bodyReq = { run_at, items: buState.cards.map((c) => ({ profile_id: c.id, params: { ...base, title: c.title, desc: c.desc, ai: c.ai } })) };
+    count = buState.cards.length;
+  } else {
+    const title = $('buTitle').value.trim();
+    if (!title) return setStat('buStat', 'err', '제목을 넣어 주세요. (또는 ③에서 프로필마다 생성)');
+    const ids = [...buState.sel]; if (!ids.length) return setStat('buStat', 'err', '올릴 프로필을 골라 주세요.');
+    bodyReq = { run_at, profile_ids: ids, params: { ...base, title, desc: $('buDesc').value } };
+    count = ids.length;
+  }
+  try {
+    const r = await api('/api/scheduled', { method: 'POST', body: bodyReq });
+    if (run_at) setStat('buStat', 'ok', count + '개 프로필에 예약했어요.');
+    else if (r.hook) setStat('buStat', 'ok', count + '개 프로필에 올리는 중이에요.');
+    else setStat('buStat', 'ok', count + '개 대기열에 넣었어요. 개발자 연결 후 올라가요.');
+    buState.sel.clear(); buState.cards = null; renderCards();
+    if (buLock != null) buState.sel = new Set([buLock]); // 고정 유지
+    $('buTitle').value = ''; $('buPrice').value = ''; $('buDesc').value = ''; buState.photos = []; renderPhotoGrid($('buPhotoList'), buState.photos); renderUpPick(); paintBuProfiles();
+  } catch (err) { setStat('buStat', 'err', err.message); }
+}
+async function loadScheduled() {
+  try {
+    const d = await api('/api/scheduled');
+    const failed = d.scheduled.filter((s) => s.status === 'failed');
+    const pending = d.scheduled.filter((s) => s.status !== 'failed');
+    const card = (s) => {
+      const img = (s.payload.photos && s.payload.photos[0]) ? safeImg(s.payload.photos[0]) : '';
+      const fail = s.status === 'failed';
+      return '<div class="sale" style="align-items:center">'
+        + '<div class="sale-img" style="width:84px;height:84px">' + (img ? '<img src="' + esc(img) + '" alt="">' : '🛍️') + '</div>'
+        + '<div class="sale-b"><div class="sale-t">' + esc(s.payload.title || '(제목 없음)') + (fail ? ' <span class="pf-link" style="color:#e5484d;background:#fdeaea">⚠ 실패</span>' : '') + '</div>'
+        + (s.payload.price ? '<div class="sale-p" style="font-size:14px">' + esc(Number(s.payload.price).toLocaleString('ko-KR')) + '원</div>' : '')
+        + '<div class="sale-meta">' + esc(s.profile_no) + ' · ' + (fail ? '올리기 실패' : esc(fmtTime(s.run_at)) + ' 예약') + (s.note ? '<br><span style="color:#e5484d">' + esc(s.note) + '</span>' : '') + '</div></div>'
+        + '<button class="btn ghost sm" data-cancel="' + s.id + '">' + (fail ? '지우기' : '취소') + '</button></div>';
+    };
+    $('up-list').innerHTML = '<div class="panel pad"><h3>예약 게시글</h3><p class="desc">예약해 둔 글 목록이에요. 정한 시간이 되면 자동으로 올라가요.</p>'
+      + (failed.length ? '<div class="d-sec" style="color:#e5484d;margin-top:8px">⚠ 실패한 예약 ' + failed.length + '건</div>' + failed.map(card).join('') : '')
+      + (pending.length ? '<div class="d-sec" style="margin-top:14px">예약 대기 ' + pending.length + '건</div>' + pending.map(card).join('') : '')
+      + (d.scheduled.length ? '' : '<div class="empty" style="margin-top:8px">아직 예약한 글이 없어요.</div>') + '</div>';
+  } catch (err) { $('up-list').innerHTML = '<div class="panel pad" style="color:#e5484d">' + esc(err.message) + '</div>'; }
+}
+$('up-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-cancel]'); if (!b) return;
+  if (!confirm('이 글을 목록에서 지울까요?')) return;
+  await api('/api/scheduled/' + b.dataset.cancel, { method: 'DELETE' }); loadScheduled();
+});
+
+// ---------- AI 연동 ----------
+async function loadAi() {
+  try {
+    const d = await api('/api/settings/ai'); AI_ON = d.connected;
+    $('aiStat').innerHTML = d.connected ? '<span style="color:#17a34a">연결됨</span> ' + esc(d.hint) : '키 없음';
+    $('aiDesc').textContent = d.connected ? 'AI가 연결돼 있어요. 모든 직원·프로필이 같이 써요.' : '아직 연결된 AI가 없어요. API 키만 넣으면 바로 쓸 수 있어요.';
+  } catch {}
+}
+$('aiForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const key = $('aiKey').value.trim();
+  if (!key) return setStat('aiMsg', 'err', 'API 키를 넣어 주세요.');
+  try { await api('/api/settings/ai', { method: 'PUT', body: { key } }); $('aiKey').value = ''; setStat('aiMsg', 'ok', '연결했어요 ✓'); loadAi(); }
+  catch (err) { setStat('aiMsg', 'err', err.message); }
+});
+$('aiOff').addEventListener('click', async () => {
+  if (!confirm('AI 연결을 끊을까요? 모든 직원의 ✨ 버튼이 꺼져요.')) return;
+  try { await api('/api/settings/ai', { method: 'PUT', body: { key: '' } }); setStat('aiMsg', 'ok', '연결을 끊었어요'); loadAi(); } catch (err) { setStat('aiMsg', 'err', err.message); }
+});
+
+// ---------- 직원관리 ----------
+async function loadStaff() {
+  if (ME?.role !== 'admin') return;
+  const d = await api('/api/staff');
+  STAFF = d.staff;
+  $('staffBody').innerHTML = STAFF.map((s) =>
+    '<tr><td>' + esc(s.name || '-') + ' ' + (s.role === 'admin' ? '<span class="tag admin">대표</span>' : '') + '</td>'
+    + '<td>' + esc(s.username) + '</td><td>' + s.profile_count + '개</td>'
+    + '<td>' + (s.push_set ? '<span class="tag ok">켜짐</span>' : '<span class="tag">미설정</span>') + '</td>'
+    + '<td style="text-align:right;white-space:nowrap">' + (s.role === 'admin' ? '' :
+      '<button class="btn ghost sm" data-act="pw" data-id="' + s.id + '">비번 초기화</button> '
+      + '<button class="btn red sm" data-act="del" data-id="' + s.id + '">삭제</button>') + '</td></tr>').join('');
+  if (PROFILES.length) renderDetail();
+}
+$('staffForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await api('/api/staff', { method: 'POST', body: { name: $('sName').value.trim(), username: $('sUser').value.trim(), password: $('sPass').value } });
+    setStat('sStat', 'ok', '만들었어요 ✓ 아이디·비밀번호를 직원에게 알려 주세요.');
+    $('staffForm').reset(); loadStaff();
+  } catch (err) { setStat('sStat', 'err', err.message); }
+});
+$('staffBody').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const s = STAFF.find((x) => x.id === +b.dataset.id);
+  try {
+    if (b.dataset.act === 'del') {
+      if (!confirm('"' + (s.name || s.username) + '" 아이디를 지울까요? 담당 프로필은 미배정으로 바뀌어요.')) return;
+      await api('/api/staff/' + s.id, { method: 'DELETE' });
+    } else {
+      const pw = prompt('"' + (s.name || s.username) + '"의 새 비밀번호 (6자 이상)');
+      if (!pw) return;
+      await api('/api/staff/' + s.id, { method: 'PATCH', body: { password: pw } });
+      setStat('sStat', 'ok', '비밀번호를 바꿨어요. 새 비밀번호를 직원에게 알려 주세요.');
+    }
+    await loadStaff(); await loadProfiles();
+  } catch (err) { setStat('sStat', 'err', err.message); }
+});
+
+// ---------- 내 설정 ----------
+function fillMe() { $('ntRemind').value = ME.push_remind; $('ntAll').checked = ME.push_all; paintPushState(); }
+$('ntForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await api('/api/me/push', { method: 'PUT', body: { on: true, remind: $('ntRemind').value, all: $('ntAll').checked } });
+    Object.assign(ME, { push_remind: +$('ntRemind').value || 0, push_all: $('ntAll').checked });
+    setStat('ntStat', 'ok', '저장됨 ✓');
+  } catch (err) { setStat('ntStat', 'err', err.message); }
+});
+$('ntTest').addEventListener('click', async () => {
+  setStat('ntStat', '', '보내는 중…');
+  try { await api('/api/me/push/test', { method: 'POST' }); setStat('ntStat', 'ok', '보냈어요 ✓ 폰/화면을 확인하세요.'); }
+  catch (err) { setStat('ntStat', 'err', err.message); }
+});
+// ----- 웹푸시 (ONE 방식) -----
+const urlB64ToU8 = (s) => { const pad = '='.repeat((4 - s.length % 4) % 4); const b = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...b].map((c) => c.charCodeAt(0))); };
+async function pushReg() { try { return await navigator.serviceWorker.getRegistration() || await navigator.serviceWorker.register('/sw.js'); } catch { return null; } }
+async function paintPushState() {
+  const el = $('pushState'); if (!el) return;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) { el.textContent = '이 브라우저는 알림을 지원하지 않아요.'; return; }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    if (sub && Notification.permission === 'granted') el.innerHTML = '<span style="color:#17a34a">✓ 이 기기에서 알림이 켜져 있어요.</span>';
+    else el.textContent = '이 기기는 아직 알림이 꺼져 있어요. "알림 켜기"를 눌러 주세요.';
+  } catch { el.textContent = ''; }
+}
+$('pushOn').addEventListener('click', async () => {
+  setStat('ntStat', '', '알림 켜는 중…');
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('이 브라우저는 알림을 지원하지 않아요. 아이폰은 홈 화면에 추가 후 열어 주세요.');
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error('알림 권한이 거부됐어요. 브라우저 설정에서 허용해 주세요.');
+    const reg = await pushReg(); if (!reg) throw new Error('서비스워커 등록 실패');
+    await navigator.serviceWorker.ready;
+    const { key } = await api('/api/push/key');
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToU8(key) });
+    await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+    Object.assign(ME, { push_on: true });
+    setStat('ntStat', 'ok', '알림을 켰어요 ✓ "테스트 알림 보내기"로 확인해 보세요.');
+    paintPushState();
+  } catch (err) { setStat('ntStat', 'err', err.message); }
+});
+$('pushOff').addEventListener('click', async () => {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    if (sub) { await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); }
+    setStat('ntStat', 'ok', '이 기기 알림을 껐어요.');
+    paintPushState();
+  } catch (err) { setStat('ntStat', 'err', err.message); }
+});
+$('pwForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try { await api('/api/me/password', { method: 'POST', body: { current: $('pwCur').value, password: $('pwNew').value } }); $('pwForm').reset(); setStat('pwStat', 'ok', '바꿨어요 ✓'); }
+  catch (err) { setStat('pwStat', 'err', err.message); }
+});
+
+// ---------- 토큰 도구 ----------
+function tryB64Json(s) {
+  try {
+    let t = s.replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, ''); while (t.length % 4) t += '=';
+    const bin = atob(t);
+    return JSON.parse(decodeURIComponent(Array.prototype.map.call(bin, (c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')));
+  } catch { return null; }
+}
+const toB64 = (json) => btoa(unescape(encodeURIComponent(json))).replace(/=+$/, '');
+function jwtPayload(jwt) { if (typeof jwt !== 'string') return null; const p = jwt.trim().split('.'); return p.length < 2 ? null : tryB64Json(p[1]); }
+function decodeToken(raw) {
+  raw = (raw || '').trim(); if (raw.toLowerCase().startsWith('bearer ')) raw = raw.slice(7).trim();
+  const t = raw.indexOf('~'); if (t > 0 && t < 10) raw = raw.slice(t + 1);
+  let o = tryB64Json(raw); if (o) return o;
+  const p = raw.split('.'); if (p.length >= 2) { o = tryB64Json(p[1]); if (o) return o; }
+  try { return JSON.parse(raw); } catch {} return null;
+}
+function tokenExp(outer) { const inner = jwtPayload(outer.access) || jwtPayload(outer.refresh) || outer; return inner && inner.exp ? Number(inner.exp) : null; }
+function fmtTs(v) { const d = new Date(Number(v) * 1000); return isNaN(d) ? String(v) : d.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) + ' (' + (d > Date.now() ? '유효' : '만료됨') + ')'; }
+$('xBtn').addEventListener('click', () => {
+  const raw = $('xToken').value, box = $('explain');
+  if (!raw.trim()) { setStat('xStatus', 'err', '토큰을 붙여넣어 주세요.'); box.innerHTML = ''; return; }
+  const outer = decodeToken(raw);
+  if (!outer) { setStat('xStatus', 'err', '토큰을 풀지 못했어요.'); box.innerHTML = ''; return; }
+  const c = {}; ['v', 'device_id', 'nick', 'account', 'pane', 'sub'].forEach((k) => { if (outer[k] != null && outer[k] !== '') c[k] = outer[k]; });
+  const hA = typeof outer.access === 'string' && outer.access.includes('.'), hR = typeof outer.refresh === 'string' && outer.refresh.includes('.');
+  const inner = (hA && jwtPayload(outer.access)) || (hR && jwtPayload(outer.refresh)) || (!hA && !hR ? outer : null);
+  if (inner) ['client_name', 'roles', 'exp', 'iat', 'jti', 'device_id', 'sub'].forEach((k) => { if (inner[k] != null && c[k] == null) c[k] = inner[k]; });
+  const rows = [];
+  const row = (l, v) => rows.push('<tr><td class="k">' + esc(l) + '</td><td class="val">' + v + '</td></tr>');
+  if (c.client_name) row('앱 종류', esc(c.client_name === 'KARROT_APP' ? '당근마켓 앱 (KARROT_APP)' : c.client_name));
+  if (c.sub) row('계정 번호', esc(c.sub));
+  if (c.nick) row('닉네임', esc(c.nick));
+  if (c.roles) row('권한', esc([].concat(c.roles).join(', ')));
+  if (c.pane != null) row('칸 번호', esc(c.pane));
+  if (c.device_id) row('기기 ID', esc(c.device_id));
+  if (c.iat) row('발급 시각', esc(fmtTs(c.iat)));
+  if (c.exp) row('만료 시각', esc(fmtTs(c.exp)));
+  let keys = ''; if (hA) keys += '<span class="badge">출입증 access</span>'; if (hR) keys += '<span class="badge">갱신권 refresh</span>';
+  if (keys) row('포함된 열쇠', keys);
+  if (c.jti) row('토큰 일련번호', esc(c.jti));
+  const kind = c.client_name === 'KARROT_APP' ? '당근마켓 로그인 토큰' : (hA || hR) ? '로그인 세션 꾸러미' : '알 수 없는 토큰';
+  box.innerHTML = '<div class="kind">' + kind + '</div><table class="exptbl">' + rows.join('') + '</table>'
+    + '<div class="hint">이 토큰은 <b>로그인용 열쇠</b>예요. 안에 판매글은 들어있지 않아요.</div>'
+    + '<details class="raw"><summary>원본 내용 전체 보기</summary><pre>' + esc(JSON.stringify(outer, null, 2)) + '</pre></details>';
+  setStat('xStatus', 'ok', '해석했어요');
+});
+function autofill() {
+  const p = jwtPayload($('mAccess').value) || jwtPayload($('mRefresh').value); if (!p) return;
+  if (!$('mDevice').value.trim() && p.device_id) $('mDevice').value = p.device_id;
+  if (!$('mSub').value.trim() && p.sub) $('mSub').value = p.sub;
+}
+$('mAccess').addEventListener('input', autofill); $('mRefresh').addEventListener('input', autofill);
+$('mBtn').addEventListener('click', () => {
+  const access = $('mAccess').value.trim(), refresh = $('mRefresh').value.trim();
+  $('mOut').classList.remove('hidden');
+  if (!access && !refresh) { setStat('mMsg', 'err', 'access 또는 refresh 토큰을 넣어주세요.'); $('mResult').value = ''; return; }
+  const p = jwtPayload(access) || jwtPayload(refresh) || {};
+  const obj = { v: 1, refresh, access, device_id: $('mDevice').value.trim() || p.device_id || '', nick: $('mNick').value.trim(), account: '', pane: String($('mPane').value.trim() || '30'), sub: $('mSub').value.trim() || p.sub || '' };
+  $('mResult').value = 'APP1~' + toB64(JSON.stringify(obj));
+  setStat('mMsg', 'ok', '만들었어요!');
+});
+$('mCopy').addEventListener('click', () => { if ($('mResult').value) copyText($('mResult').value, '복사했어요'); });
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+boot().catch((e) => { document.body.insertAdjacentHTML('afterbegin', '<div class="panel pad" style="margin:16px;color:#e5484d">서버에 연결하지 못했어요: ' + esc(e.message) + '</div>'); });
+}
+</script>
+</body>
+</html>

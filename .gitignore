@@ -1,0 +1,14 @@
+# Sensitive/local credentials and session tooling
+3_꾸러미안내_NOTIFY_KEY.txt
+2_토큰추출기_당근세션추출/
+
+# Local/runtime files
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+build/
+__pycache__/
+*.pyc
+.DS_Store

@@ -1,0 +1,459 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>ONE마켓 연동 — 개발자 안내서</title>
+<style>
+ body{max-width:860px;margin:0 auto;padding:40px 24px 80px;font-family:"맑은 고딕","Malgun Gothic",-apple-system,system-ui,sans-serif;line-height:1.75;color:#24292f;background:#fff;}
+ h1{font-size:28px;border-bottom:2px solid #ff7a00;padding-bottom:10px;margin-top:8px;}
+ h2{font-size:22px;border-bottom:1px solid #eaecef;padding-bottom:8px;margin-top:40px;}
+ h3{font-size:18px;margin-top:28px;color:#c15600;}
+ code{background:#f3f4f6;padding:2px 6px;border-radius:5px;font-size:90%;font-family:Consolas,"D2Coding",monospace;color:#c7254e;}
+ pre{background:#1b1d22;color:#e3e5e9;padding:16px;border-radius:10px;overflow:auto;}
+ pre code{background:none;color:#e3e5e9;padding:0;}
+ blockquote{border-left:4px solid #ff7a00;background:#fff7f0;margin:16px 0;padding:10px 16px;border-radius:0 8px 8px 0;}
+ table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14px;}
+ th,td{border:1px solid #d8dde3;padding:8px 10px;text-align:left;}
+ th{background:#f6f8fa;} tr:nth-child(even){background:#fafbfc;}
+ a{color:#1d6ad8;} hr{border:none;border-top:1px solid #eaecef;margin:32px 0;} ul,ol{padding-left:24px;}
+</style></head><body>
+<h1 id="one">ONE마켓 연동 (웹 버전)</h1>
+<p>당근이지처럼 <strong>우리 주소로 들어가는 멀티계정 관리 웹</strong>이에요.
+화면·서버·데이터베이스·알림은 전부 만들어져 있고, <strong>당근과 실제로 주고받는 "엔진" 부분만 개발자분이 붙이면</strong> 됩니다.</p>
+<ul>
+<li><strong>대표</strong>: 처음 접속 때 대표 아이디를 만들어요. 직원관리에서 직원 아이디를 만들고/지우고/비밀번호를 초기화해요. 대시보드에서 프로필(연동 계정)마다 담당 직원을 정해요.</li>
+<li><strong>직원</strong>: 대표가 준 아이디로 로그인하면 <strong>자기 담당 프로필·채팅·알림만</strong> 보여요.</li>
+<li><strong>알림</strong>: 각자 로그인한 기기에서 "알림 켜기"만 누르면, 담당 계정에 채팅이 오면 <strong>그 사람 폰에만</strong> 알림이 와요 (웹 푸시 — 앱 설치·토픽 설정 필요 없음, 폰 화면이 꺼져 있어도 옴).</li>
+<li><strong>대표 알림</strong>: 내 설정의 "모든 프로필 알림 받기"를 켜면 대표 기기로 전체 알림이 와요.</li>
+<li><strong>다시 알림</strong>: 답장 안 한 채팅이 남아 있으면 각자 정한 분마다 다시 알려 줘요.</li>
+</ul>
+<p>구성: Cloudflare Workers(서버) + D1(데이터베이스) + <code>public/</code>(화면). 작은 규모는 무료 한도 안에서 돌아가요.</p>
+<pre><code>one-market/
+├─ wrangler.toml        설정 (database_id, 환경변수, 1분 크론)
+├─ schema.sql           데이터베이스 표
+├─ migrations/          표 변경 기록 (설치 시 자동 적용)
+├─ src/index.js         서버 (/api/*)
+└─ public/index.html    화면 (+ sw.js, manifest.json = 웹푸시/홈추가)
+</code></pre>
+<hr />
+<h2 id="_1">처음 올리기 (한 번만)</h2>
+<p>PC에 Node.js가 있어야 해요. 이 폴더에서 <code>설치하기.bat</code>를 더블클릭하면 아래가 자동으로 돌아가요 (처음엔 Cloudflare 로그인 창이 한 번 떠요). 수동으로 하려면:</p>
+<pre><code class="language-bash">npm install
+npx wrangler login
+npx wrangler d1 create one-market        # 나온 database_id 를 wrangler.toml 에 붙여넣기
+npx wrangler d1 execute one-market --remote --file schema.sql
+npx wrangler d1 migrations apply one-market --remote
+npx wrangler secret put NOTIFY_KEY       # 개발자 연결용 비밀값 (아무도 못 맞힐 긴 문자열)
+npx wrangler deploy
+</code></pre>
+<p><code>deploy</code>가 끝나면 <code>https://one-market.&lt;내계정&gt;.workers.dev</code> 주소가 나와요.
+1. 그 주소를 <code>wrangler.toml</code>의 <code>SITE_URL</code>에 넣고 다시 <code>deploy</code> → 알림을 눌렀을 때 그 주소가 열려요.
+2. 주소로 들어가면 <strong>대표 아이디 만들기</strong> 화면이 떠요. (대표는 한 번만 만들 수 있어요.)</p>
+<p>화면·서버를 고친 뒤에는 <code>설치하기.bat</code>(또는 <code>npx wrangler deploy</code>)만 다시 하면 돼요.</p>
+<h2 id="_2">폰 알림 받기 (쓰는 사람용 — 설정 없음)</h2>
+<ol>
+<li>폰 브라우저로 사이트에 로그인 → 브라우저 메뉴에서 <strong>홈 화면에 추가</strong>.</li>
+<li>⚙️ 내 설정 → <strong>🔔 이 기기에서 알림 켜기</strong> 한 번.
+   → 끝. 담당 계정에 채팅이 오면 그 폰에만 알림이 와요. (ntfy 같은 별도 앱·토픽 없음)</li>
+</ol>
+<hr />
+<h1 id="_3">📌 개발자분께 — 여기만 붙이면 됩니다</h1>
+<h2 id="2">구조 — 2층으로 보면 명확해요</h2>
+<pre><code>┌─────────────────────────────────────────────┐
+│  윗층:  브라우저 ↔ 우리 서버      ✅ 이미 완성 (건드릴 것 없음) │
+│   - 로그인, 세션 토큰, 채팅 화면, 실시간 갱신(15초), 알림 등     │
+│   - 당근이지와 동일한 구조. (세션토큰은 만료 시 재로그인, 갱신 없음) │
+├─────────────────────────────────────────────┤
+│  아랫층: 우리 서버 ↔ 당근 본사    ⬅ ★ 개발자가 채울 &quot;유일한&quot; 부분  │
+│   - 당근 토큰 자동 갱신(access/refresh, 회전), 요청 서명        │
+│   - 실제 글올리기 · 채팅 전송 · 동네인증 등                    │
+│   - 당근이지는 이 통로가 이미 뚫려 있어 작동함.                 │
+│     우리는 서버 연결 시 &quot;이 엔진&quot;을 넣어야 완성됨 (지금은 비어 있음). │
+└─────────────────────────────────────────────┘
+</code></pre>
+<p><strong>즉, 윗층은 쌍둥이처럼 같고, 아랫층 "당근 연결 통로(엔진)" 하나만 채우면 돼요.</strong>
+그 엔진이 맞춰야 할 3개 연결점이 아래 ①②③ 입니다.</p>
+<blockquote>
+<p>⚠️ 윗층 세션토큰(브라우저용)과 아랫층 당근토큰을 헷갈리지 마세요.
+- <strong>윗층 세션토큰</strong> = 우리 서버 로그인용. 만료되면 그냥 재로그인(갱신 없음). (이미 구현됨)
+- <strong>아랫층 당근토큰(refreshToken)</strong> = 계속 자동 갱신·회전해서 유지해야 하는 것. ← 엔진이 담당.</p>
+</blockquote>
+<hr />
+<p>우리 쪽(화면·로그인·담당자·알림·채팅함·예약·대시보드)은 <strong>다 됐어요.</strong>
+개발자분은 <strong>당근과 실제로 통신하는 엔진</strong>만 만들어서, 아래 3개 연결점에 맞춰 주면 됩니다.</p>
+<p>연결은 <strong>환경변수(훅 주소)</strong> 로 합니다. <code>wrangler.toml</code>의 <code>[vars]</code>에 넣고 <code>deploy</code> 하세요.
+모든 호출에는 <code>X-Notify-Key: &lt;NOTIFY_KEY&gt;</code> 헤더가 붙으니, 엔진에서 이 값을 확인해 주세요.</p>
+<pre><code class="language-toml">[vars]
+SITE_URL   = &quot;https://one-market.&lt;계정&gt;.workers.dev&quot;
+ACTION_HOOK = &quot;https://&lt;개발자서버&gt;/action&quot;   # 글올리기·끌올·동작·토큰갱신 (필수)
+SEND_HOOK   = &quot;https://&lt;개발자서버&gt;/send&quot;     # 채팅 답장 전송 (선택)
+</code></pre>
+<h2 id="_4">해야 할 일 요약</h2>
+<ol>
+<li><strong>토큰 갱신 (로그인 유지)</strong> — 저장된 토큰(<code>ONE1~...</code> 안의 refreshToken)으로, 접속토큰(30분)이 만료되기 전에 <strong>주기적으로 갱신</strong>하고, 갱신 때 새로 받은 refreshToken을 우리 서버에 <code>PATCH /api/profiles/:id</code>로 저장. (당근이지와 같은 구조 — 아래 ① 참고)</li>
+<li><strong>ACTION_HOOK</strong> — 우리 화면에서 글올리기/끌올/판매완료/삭제/동네인증 등을 누르면 우리 서버가 이 주소로 넘겨요. 엔진이 실제 당근에 반영.</li>
+<li><strong>새 채팅 알림(notify) + 채팅 답장(SEND_HOOK)</strong> — 당근에 새 채팅이 오면 우리 <code>POST /api/notify</code>로 넣어 주고, 우리 화면에서 보낸 답장은 <code>SEND_HOOK</code>으로 받아 실제 당근으로 전송.</li>
+</ol>
+<hr />
+<blockquote>
+<p><strong>엔진 인증 (중요):</strong> 엔진은 사람이 아니라 24시간 도는 서버라, 로그인 쿠키 대신
+<strong><code>X-Notify-Key: &lt;NOTIFY_KEY&gt;</code> 헤더만으로</strong> 아래 프로필 API를 쓸 수 있게 열어 놨어요.
+- <code>GET /api/profiles</code> → <strong>전체 프로필 + 토큰</strong> 한 번에 (갱신 대상 목록)
+- <code>GET /api/profiles/:id</code> → 그 프로필 토큰
+- <code>PATCH /api/profiles/:id</code> → 새 토큰·상태·당근정보 저장
+삭제·직원배정·대표기능은 엔진 키로 안 돼요 (사람만). 쿠키 로그인도 그대로 됩니다.</p>
+</blockquote>
+<h3 id="1">① 토큰 갱신 (로그인 유지)</h3>
+<p><strong>구조 (당근이지와 동일한 방식):</strong> 사용자가 폰에서 뽑은 <strong>1년짜리 refreshToken(갱신 토큰) 하나만</strong> 넣으면,
+엔진이 그 뒤로는 <strong>접속 토큰(30분)이 만료되기 직전에 새로 받아 갈아끼우기를 30분마다 무한 반복</strong>해서
+로그인이 끊기지 않게 유지해요.</p>
+<ul>
+<li><strong>입력 = refreshToken 하나면 충분.</strong> 그 안에 <code>device_id</code>·<code>sub</code>(계정번호)가 이미 들어 있어서, 30분짜리 접속 토큰은 넣을 필요 없이 refreshToken으로 언제든 다시 받아요.</li>
+</ul>
+<p><strong>연동칸에 들어오는 토큰 형식 = <code>ONE1~...</code> (추출기가 이 형식으로 복사해 줌):</strong></p>
+<pre><code>ONE1~&lt;base64url(JSON)&gt;      예) ONE1~eyJydCI6ImV5Si4uLiIsInN1YiI6Ii4uLiIsIm5pY2siOiIuLi4ifQ
+</code></pre>
+<ul>
+<li><code>ONE1~</code> 뒤는 <strong>base64url(패딩 없음)</strong> 로 인코딩된 JSON: <code>{ "rt": "&lt;refreshToken(JWT)&gt;", "sub": "&lt;계정번호&gt;", "nick": "&lt;닉네임&gt;" }</code></li>
+<li><strong>엔진이 풀는 법:</strong> <code>ONE1~</code> 접두사를 떼고 → base64url 디코드(길이가 4의 배수가 되게 <code>=</code> 패딩 보충) → JSON 파싱 → <strong><code>rt</code> 값(refreshToken)으로 갱신</strong>. <code>sub</code>·<code>nick</code>은 표시/식별용.</li>
+<li><code>token</code> 칸에는 이 <code>ONE1~...</code> 문자열이 그대로 저장돼요. (당근은 이 포장을 못 봄 — 엔진이 풀어서 알맹이만 당근에 보냄)</li>
+<li><strong>갱신 주기 = 30분(접속 토큰 수명)에 맞춰</strong> 한 번씩. 1~3분처럼 너무 자주 하면 불필요하고 봇 탐지 위험이 커져요.</li>
+</ul>
+<p><strong>⭐ 회전(rotation) — 제일 중요:</strong> 당근이 갱신할 때 <strong>새 refreshToken을 같이 내려주면</strong>, 엔진은 그 <strong>새 refreshToken을 반드시 <code>PATCH /api/profiles/:id</code>로 저장</strong>해야 해요. 그러면 1년 수명이 매번 리셋돼서 <strong>엔진이 계속 도는 한 토큰이 사실상 안 죽어요.</strong></p>
+<p><strong>⚠️ 엔진 생존 수칙 (토큰을 절대 죽이지 않기 — 최우선):</strong></p>
+<blockquote>
+<p>한 번 죽으면 사용자가 그 계정을 폰에 <strong>다시 로그인해서 재추출</strong>해야 하는데, 계정이 많아 이게 매우 번거롭고 어려워요. 그래서 <strong>"죽으면 복구"가 아니라 "애초에 안 죽게 서버 안에서 확실히 살려두기"</strong> 가 이 시스템의 핵심 목표입니다. 엔진은 아래를 반드시 지켜 주세요:
+1. <strong>24시간 계속 가동</strong>, 죽으면 <strong>자동 재시작</strong> → 마지막 저장된 토큰부터 이어가기.
+2. <strong>여유 갱신</strong> — 만료(30분) 직전이 아니라 조금 일찍(예: 25분쯤). 단 이건 하드 데드라인이 아님: <strong>그 시점을 놓쳐 접속토큰이 만료돼도 계정은 안 죽어요</strong> (갱신토큰이 살아 있으면 나중에 아무 때나 복구 가능). 그동안은 "일시 정지" 상태일 뿐이니 <strong>짧은 간격(수십 초~1분)으로 성공할 때까지 재시도</strong>하면 자동 복구됩니다.
+3. 새 refreshToken을 받으면 <strong>즉시 저장(PATCH)</strong>, <strong>저장 성공을 확인하기 전엔 옛 토큰을 버리지 않기.</strong>
+4. 갱신·네트워크 <strong>실패 시 재시도</strong>. 실패했다고 토큰을 <strong>빈 값/깨진 값으로 덮어쓰지 말 것</strong> (정상 토큰 보존).
+5. <strong>직전 정상 토큰 1개는 백업</strong> 보관 — 잘못 저장돼도 되돌릴 수 있게.
+6. <strong>밴 방지(프록시·자연스러운 주기)도 생존의 일부</strong> — 이용정지 당하면 토큰이 아무리 신선해도 죽어요.</p>
+</blockquote>
+<p>이 수칙대로면 <strong>엔진이 도는 한 사실상 재추출할 일이 거의 없어요.</strong> (회전을 바르게 + 항상 가동 = 영구 유지에 가까움)</p>
+<p><strong>그래도 완전히 죽는 경우 &amp; 복구:</strong> 엔진이 오래 꺼져 토큰이 만료됐거나 · 폰에서 그 계정 재로그인 · <strong>이용정지</strong> 당하면 그 계정만 끊겨요. 이땐 <code>state</code>를 <code>out</code>/<code>sus</code>로 저장 → 대시보드 점(회색/빨강)에 바로 보이고 → 사용자가 <strong>그 계정만</strong> 폰 재로그인 후 재추출. (죽은 토큰은 폰 재로그인 없이는 못 살림 — 그래서 위 생존 수칙이 중요.)</p>
+<ul>
+<li>갱신할 계정 목록과 현재 토큰을 한 번에 읽기:
+  <code>GET /api/profiles                 (헤더 X-Notify-Key)
+  → { "profiles": [ { "id":1, "no":"1번", "token":"&lt;refreshToken&gt;", "state":"in", ... }, ... ] }</code></li>
+<li>엔진이 갱신한 <strong>새 refreshToken·상태를 다시 저장</strong> (⭐ 회전 대응 — 새 토큰 오면 꼭 저장):
+  <code>PATCH /api/profiles/:id           (헤더 X-Notify-Key)
+  { "token": "&lt;새 refreshToken&gt;", "state": "in" }</code></li>
+<li><code>state</code>: <code>in</code> 로그인됨 · <code>out</code> 로그인 안 됨 · <code>sus</code> 이용정지. 대시보드 초록/회색/빨강 점에 바로 반영돼요.</li>
+<li>우리 화면에서 갱신을 누르면 <code>POST /api/profiles/:id/action {"action":"refresh"}</code> 가 ACTION_HOOK으로 <code>action:"refresh"</code>를 보내요. 엔진은 갱신 후 위 PATCH로 저장.</li>
+</ul>
+<h3 id="_5">🛡 봇 탐지 회피 체크리스트 (엔진 필수 — 계정 수가 많을수록 중요)</h3>
+<p>엔진이 당근에 보내는 모든 요청에 적용. <strong>밴은 되돌리기 어려움(계정 영구 손실 가능)</strong> 이라, 핵심 보호는 <strong>실계정 연결 전에</strong> 갖추고, 세밀 조정은 돌려보며 튜닝.</p>
+<p><strong>A. 서버 붙이기 전 필수 (없으면 바로 밴):</strong>
+1. <strong>계정별 프록시 — 가정용/모바일 IP (한국)</strong> 🔴 1순위. 데이터센터(서버) IP는 티남. 계정당 고정(sticky), 계정마다 다른 IP.
+2. <strong>기기 지문을 계정마다 다르게</strong> — 요청에 실리는 기기모델·OS·앱버전·기기ID(device_id)가 60개+ 전부 같으면 "한 폰에서 수십 개?"로 걸림. device_id는 토큰에 박혀 고정이므로, 되도록 <strong>여러 기기에서 추출</strong>하고, 나머지 지문(앱버전·헤더 등)은 엔진이 계정마다 다르게.
+3. <strong>타이밍 흩뿌리기 + 요청 간격 랜덤</strong> — 60개+를 같은 시각에 몰아서 ❌. 갱신·동작 시각을 분산하고, 요청 사이에 사람이 생각하는 듯한 랜덤 간격.</p>
+<p><strong>B. 붙인 후 튜닝 (기본값으로 시작 → 조정):</strong>
+4. <strong>활동 시간대 곡선</strong> — 낮에 많고 밤에 적게. 새벽에 60개+ 활발하면 수상.
+5. <strong>날마다 랜덤 요소</strong> — 매일 똑같은 시간·행동 반복 ❌.
+6. <strong>계정당 활동량을 사람 수준으로 제한</strong> — 한 계정이 하루 글 수백 개 끌올·채팅 수백 건은 불가능한 양.</p>
+<p><strong>C. 롤아웃 수칙:</strong></p>
+<blockquote>
+<p>필수 보호(1~3) 넣고 → <strong>버려도 되는 소수 계정으로 먼저 테스트</strong> → 며칠 멀쩡하면 → <strong>조금씩 늘리기.</strong> 계정 전부를 한 번에 넣지 말 것 (문제 시 전부 날아감).</p>
+</blockquote>
+<h3 id="2-action_hook">② ACTION_HOOK — 글올리기·동작</h3>
+<p>우리 화면의 버튼을 누르면, 우리 서버가 <strong>항상 아래 모양</strong>으로 ACTION_HOOK에 POST 합니다:</p>
+<pre><code>POST &lt;ACTION_HOOK&gt;
+Content-Type: application/json
+X-Notify-Key: &lt;NOTIFY_KEY&gt;
+
+{
+  &quot;profile_id&quot;: 1,
+  &quot;profile_no&quot;: &quot;1번&quot;,
+  &quot;token&quot;: &quot;ONE1~...&quot;,        // 그 프로필에 저장된 토큰 (ONE1~ 풀면 refreshToken)
+  &quot;proxy&quot;: &quot;http://...&quot;,      // 설정했으면 프록시 (없으면 빈값)
+  &quot;action&quot;: &quot;post&quot;,
+  &quot;params&quot;: { ... }           // 동작별 내용 (아래)
+}
+</code></pre>
+<ul>
+<li>엔진이 <strong>HTTP 200</strong> 으로 답하면 성공으로 처리해요.</li>
+<li>200이 아니거나 연결 실패면 화면에 "엔진 응답 N / 연결 못 함"으로 표시돼요.</li>
+</ul>
+<p><strong>엔진이 돌려줄 응답 형식 (약속):</strong> 200 본문에 JSON을 주면 화면으로 그대로 전달돼요.</p>
+<pre><code class="language-json">// post / editListing 성공 시 — 글 번호를 꼭 돌려주세요 (끌올·삭제에 필요)
+{ &quot;ok&quot;: true, &quot;listing_id&quot;: &quot;a1b2c3&quot;, &quot;url&quot;: &quot;https://...&quot; }
+
+// 실패 시 — 이유를 주면 화면에 그대로 보여줘요
+{ &quot;ok&quot;: false, &quot;error&quot;: &quot;부적합한 카테고리로 거부됨&quot; }
+
+// refresh 성공 시 (토큰은 PATCH로 저장하고, 결과만)
+{ &quot;ok&quot;: true, &quot;state&quot;: &quot;in&quot; }
+</code></pre>
+<ul>
+<li><code>post</code>·<code>editListing</code>은 <strong><code>listing_id</code>를 돌려주는 게 중요</strong>해요. 이게 있어야 나중에 그 글을 끌올(<code>bump</code>)·판매완료(<code>markSold</code>)·삭제(<code>deleteListing</code>) 할 수 있어요. (돌려준 <code>listing_id</code>·<code>url</code>은 <code>PATCH /api/profiles/:id</code>의 <code>data.listings[]</code>에 넣어 두면 대시보드에도 보여요.)</li>
+<li>실패는 <strong>HTTP 200 + <code>{"ok":false,"error":"..."}</code></strong> 또는 그냥 <strong>비(非)200</strong> 둘 다 실패로 처리해요. 이유 문구를 주면 사용자가 보기 좋아요.</li>
+</ul>
+<p><strong><code>action</code> 종류:</strong></p>
+<table>
+<thead>
+<tr>
+<th>action</th>
+<th>뜻</th>
+<th>params 예시</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>post</code></td>
+<td>글 올리기</td>
+<td><code>{title, desc, price, category, category_mode, deal, nego, two_region, photos:[url...]}</code></td>
+</tr>
+<tr>
+<td><code>editListing</code></td>
+<td>글 수정</td>
+<td><code>{listing_id, title, desc, price, ...}</code></td>
+</tr>
+<tr>
+<td><code>bump</code></td>
+<td>끌어올리기</td>
+<td><code>{listing_id}</code></td>
+</tr>
+<tr>
+<td><code>markSold</code></td>
+<td>판매완료</td>
+<td><code>{listing_id}</code></td>
+</tr>
+<tr>
+<td><code>deleteListing</code></td>
+<td>글 1개 삭제</td>
+<td><code>{listing_id}</code></td>
+</tr>
+<tr>
+<td><code>deleteListings</code></td>
+<td>글 여러 개 삭제</td>
+<td><code>{listing_ids:[...]}</code></td>
+</tr>
+<tr>
+<td><code>communityPost</code></td>
+<td>동네생활 글</td>
+<td><code>{title, body}</code></td>
+</tr>
+<tr>
+<td><code>verifyHood</code></td>
+<td>동네 인증</td>
+<td><code>{}</code></td>
+</tr>
+<tr>
+<td><code>changeHood</code></td>
+<td>동네 변경</td>
+<td><code>{region/dong}</code></td>
+</tr>
+<tr>
+<td><code>refresh</code></td>
+<td>토큰 갱신</td>
+<td><code>{}</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>카테고리(<code>category_mode</code>)</strong>
+- <code>"manual"</code>: <code>category</code>에 고른 값이 들어옴 → 그대로 올리기.
+- <code>"auto"</code>: <code>category</code>는 비어 있음 → <strong>앱처럼 당근에 사진·제목으로 추천받아</strong> 그 카테고리로 올리기. ("게시글 종류에 부적합" 거부를 줄이는 용도)</p>
+<p><strong>사진(<code>photos</code>)</strong>: <code>https://</code> 이미지 주소 배열로 와요.</p>
+<p><strong>예약 글</strong>: 예약은 우리 서버가 1분마다 검사해서, 시간이 되면 위와 똑같이 <code>action:"post"</code>로 ACTION_HOOK에 보내요. 엔진은 예약을 따로 신경 쓸 필요 없이 들어온 <code>post</code>만 처리하면 됩니다.</p>
+<h3 id="3">③ 새 채팅 알림 + 답장</h3>
+<p><strong>(a) 당근에 새 채팅이 오면 → 우리에게 알려주기</strong></p>
+<pre><code>POST https://&lt;주소&gt;/api/notify
+Content-Type: application/json
+X-Notify-Key: &lt;NOTIFY_KEY&gt;
+
+{ &quot;profile_no&quot;: &quot;1번&quot;, &quot;from&quot;: &quot;루이&quot;, &quot;msg&quot;: &quot;아직 판매하시나요?&quot; }
+</code></pre>
+<ul>
+<li><code>profile_no</code>는 대시보드 번호(예: <code>1번</code>). <code>profile_id</code>(숫자)로 보내도 됨.</li>
+<li>서버가 담당 직원·전체알림 대표에게 <strong>웹 푸시</strong>를 보내고, 💬 채팅 화면과 알림함에 쌓아요.</li>
+<li>응답: <code>{"ok":true,"sent_to":2}</code> (<code>sent_to</code> = 푸시 받은 사람 수)</li>
+</ul>
+<p><strong>실시간 채팅 갱신 — 현재 방식 &amp; 롱폴(선택):</strong>
+- 지금 화면은 <strong>15초마다 자동 새로고침</strong>으로 새 채팅을 가져와요. (당근이지 자료의 "주기적 새로고침"과 같은 방식 — 가장 단순하고, 이미 작동함)
+- 더 즉각적으로 하려면 당근이지처럼 <strong>롱폴(<code>GET /api/wait?v=&amp;timeout=25</code>)</strong> 로 올릴 수 있어요. 다만 <strong>Cloudflare Workers에서는 요청을 25초간 붙잡는 롱폴이 비효율적</strong>(CPU·과금)이라, 지금은 새로고침이 더 적합해요. 롱폴은 엔진/서버를 일반 서버로 옮길 때의 <strong>선택 업그레이드</strong>로 두면 됩니다. (어느 쪽이든 새 채팅의 출처는 엔진의 <code>POST /api/notify</code> 입니다.)</p>
+<p><strong>(b) 우리 화면에서 보낸 답장 → 실제 당근으로 보내기</strong>
+- 화면에서 답장을 보내면 <code>POST /api/chats/send</code>로 기록되고, <code>SEND_HOOK</code>이 있으면 서버가 그쪽으로 넘겨요:
+  <code>POST &lt;SEND_HOOK&gt;   (X-Notify-Key 헤더)
+  { "profile_id": 1, "profile_no": "1번", "to": "루이", "text": "네 판매중이에요" }</code>
+  엔진이 200으로 답하면 전송 완료로 처리.</p>
+<ul>
+<li><strong>사진 보내기</strong> (UI·훅 완성됨, 엔진 붙이면 켜짐): 화면에서 사진을 고르면 1280px로 줄여 JPEG로 인코딩해 같은 <code>/api/chats/send</code>로 보내고, SEND_HOOK엔 아래처럼 <code>type:"photo"</code>가 붙어요:
+  <code>POST &lt;SEND_HOOK&gt;   (X-Notify-Key 헤더)
+  { "profile_id":1, "profile_no":"1번", "to":"루이",
+    "type":"photo", "photo":"data:image/jpeg;base64,...", "w":1280, "h":960, "text":"" }</code>
+  엔진은 이 <code>photo</code>(base64 jpeg)를 당근 사진 전송(예: <code>/api/upload?channelId=&amp;w=&amp;h=</code>, 본문 raw jpeg)으로 올리면 됩니다. (사진은 용량 때문에 우리 DB엔 저장 안 하고 화면엔 "📷 사진"으로 표시)</li>
+</ul>
+<p><strong>(c) 계정 상태/제재 알림</strong> (선택): 이용정지 등 알리고 싶으면</p>
+<pre><code>POST /api/alert   (X-Notify-Key)
+{ &quot;profile_no&quot;: &quot;1번&quot;, &quot;type&quot;: &quot;이용정지&quot;, &quot;msg&quot;: &quot;...&quot; }
+</code></pre>
+<p>→ 알림함의 "확인필요"에 쌓이고 푸시도 가요.</p>
+<h3 id="4">④ 대시보드에 당근 정보 채우기 (선택)</h3>
+<p>개발자 아이디 로그인 상태에서 <code>PATCH /api/profiles/:id</code>에 <code>data</code>를 보내면 대시보드에 바로 보여요. 보낸 칸만 바뀌어요.</p>
+<pre><code class="language-json">{ &quot;data&quot;: {
+    &quot;temp&quot;: 37.2, &quot;loc&quot;: &quot;역삼동&quot;, &quot;region&quot;: &quot;강남구&quot;,
+    &quot;listings&quot;: [{ &quot;listing_id&quot;:&quot;...&quot;, &quot;title&quot;:&quot;...&quot;, &quot;price&quot;:&quot;40,000원&quot;, &quot;img&quot;:&quot;https://...&quot;, &quot;status&quot;:&quot;판매중&quot;, &quot;views&quot;:31, &quot;likes&quot;:2, &quot;chats&quot;:1 }],
+    &quot;hoods&quot;: [{ &quot;name&quot;:&quot;역삼동&quot;, &quot;verified&quot;:true }],
+    &quot;feed&quot;: [{ &quot;title&quot;:&quot;...&quot;, &quot;sub&quot;:&quot;역삼동 · 3분 전&quot;, &quot;price&quot;:&quot;700,000원&quot;, &quot;img&quot;:&quot;https://...&quot; }]
+} }
+</code></pre>
+<hr />
+<h2 id="api">전체 API 요약</h2>
+<table>
+<thead>
+<tr>
+<th>주소</th>
+<th>누가</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /api/setup-status</code>, <code>POST /api/setup</code></td>
+<td>처음 1번</td>
+<td>대표 아이디 만들기</td>
+</tr>
+<tr>
+<td><code>POST /api/login</code>, <code>/api/logout</code>, <code>GET /api/me</code></td>
+<td>모두</td>
+<td>로그인 (쿠키 <code>om_session</code>, 30일)</td>
+</tr>
+<tr>
+<td><code>POST /api/me/password</code></td>
+<td><strong>대표만</strong></td>
+<td>비밀번호 바꾸기</td>
+</tr>
+<tr>
+<td><code>GET /api/push/key</code>, <code>POST /api/push/subscribe</code>, <code>/api/push/unsubscribe</code></td>
+<td>모두</td>
+<td>웹푸시 구독</td>
+</tr>
+<tr>
+<td><code>GET/PUT /api/me/push</code>, <code>POST /api/me/push/test</code></td>
+<td>모두</td>
+<td>알림 설정·테스트</td>
+</tr>
+<tr>
+<td><code>GET/POST /api/staff</code>, <code>PATCH/DELETE /api/staff/:id</code></td>
+<td>대표</td>
+<td>직원 아이디 관리</td>
+</tr>
+<tr>
+<td><code>GET/POST /api/profiles</code></td>
+<td>대표=전체, 직원=담당만</td>
+<td>프로필 목록·추가</td>
+</tr>
+<tr>
+<td><code>GET/PATCH/DELETE /api/profiles/:id</code></td>
+<td>담당자·대표</td>
+<td><strong>토큰·프록시·data·상태</strong> (담당변경·번호·삭제는 대표만)</td>
+</tr>
+<tr>
+<td><code>POST /api/profiles/:id/action</code></td>
+<td>담당자·대표</td>
+<td><strong>동작 실행 → ACTION_HOOK</strong></td>
+</tr>
+<tr>
+<td><code>GET/POST/DELETE /api/scheduled</code></td>
+<td>담당자·대표</td>
+<td>예약/바로 올리기 (여러 프로필 <code>items[]</code>)</td>
+</tr>
+<tr>
+<td><code>GET /api/chats</code>, <code>/api/chats/messages</code>, <code>POST /api/chats/read</code>, <code>/api/chats/send</code></td>
+<td>담당자·대표</td>
+<td>채팅함·대화·읽음·보내기</td>
+</tr>
+<tr>
+<td><code>POST /api/profiles/:id/replied</code></td>
+<td>담당자·대표</td>
+<td>그 프로필 채팅 전체 "답장함" 표시 (화면 내부용)</td>
+</tr>
+<tr>
+<td><code>GET /api/notis</code></td>
+<td>담당자·대표</td>
+<td>안 읽은 채팅 수</td>
+</tr>
+<tr>
+<td><code>POST /api/alert</code>, <code>GET /api/alerts</code>, <code>POST /api/alerts/:id/check</code>, <code>/api/alerts/check-all</code></td>
+<td>혼합</td>
+<td>계정 알림함</td>
+</tr>
+<tr>
+<td><code>GET/PUT /api/me/memo</code>, <code>GET/PUT /api/settings/ai</code></td>
+<td>모두</td>
+<td>메모·AI키 (키는 다시 안 내려줌)</td>
+</tr>
+<tr>
+<td><code>POST /api/notify</code></td>
+<td><strong>엔진</strong></td>
+<td>새 채팅 알림 (<code>X-Notify-Key</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>서버→엔진 (개발자가 받는 쪽):</strong> <code>ACTION_HOOK</code>(동작·글), <code>SEND_HOOK</code>(답장). 둘 다 <code>X-Notify-Key</code> 헤더로 검증.
+<strong>엔진→서버 (개발자가 호출하는 쪽, 쿠키 없이 <code>X-Notify-Key</code>만):</strong> <code>GET /api/profiles</code>(전체+토큰), <code>GET/PATCH /api/profiles/:id</code>(토큰 읽기/저장), <code>POST /api/notify</code>(새 채팅).</p>
+<h2 id="_6">참고: 당근이지 엔드포인트 ↔ 우리 대응표 (역분석)</h2>
+<p>당근이지 브라우저가 부르는 자기 서버 주소를, 우리 쪽 대응 기능과 맞춰둔 표예요. (2층 구조·롱폴·사진 설명은 위쪽 해당 섹션 참고)</p>
+<table>
+<thead>
+<tr>
+<th>당근이지 주소</th>
+<th>우리 대응</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /api/login</code> → token</td>
+<td><code>/api/login</code> (+ om_session 쿠키)</td>
+</tr>
+<tr>
+<td><code>GET /api/me</code> (perms)</td>
+<td><code>/api/me</code></td>
+</tr>
+<tr>
+<td><code>GET /api/art/feed?pane=&amp;region=</code></td>
+<td>대시보드 <code>data.feed</code></td>
+</tr>
+<tr>
+<td><code>GET /api/channels?ep=&amp;since=</code></td>
+<td><code>/api/chats</code></td>
+</tr>
+<tr>
+<td><code>POST /api/send {channelId,text}</code></td>
+<td><code>/api/chats/send</code> → SEND_HOOK</td>
+</tr>
+<tr>
+<td><code>POST /api/upload?channelId=&amp;w=&amp;h=</code> (raw jpeg)</td>
+<td><code>/api/chats/send</code> 사진(type:photo) → SEND_HOOK</td>
+</tr>
+<tr>
+<td><code>POST /api/art/create {...}</code></td>
+<td>ACTION_HOOK <code>post</code></td>
+</tr>
+<tr>
+<td><code>POST /api/art/bump {pane,id}</code></td>
+<td>ACTION_HOOK <code>bump</code></td>
+</tr>
+<tr>
+<td><code>POST /api/art/region/verify {...}</code></td>
+<td>ACTION_HOOK <code>verifyHood</code></td>
+</tr>
+<tr>
+<td><code>GET /api/wait?v=&amp;timeout=25</code> (롱폴)</td>
+<td>15초 새로고침 (롱폴은 선택)</td>
+</tr>
+<tr>
+<td><code>POST /api/logout</code></td>
+<td><code>/api/logout</code></td>
+</tr>
+</tbody>
+</table>
+<p>참고로 당근이지 브라우저는 세션토큰 하나(<code>X-Session</code>)만 들고 다녀요(우리 <code>om_session</code>과 같은 계열). 이 자료는 당근이지의 <strong>윗층(브라우저↔자기서버)만</strong> 보여주고, <strong>아랫층(서버↔당근 본사) 엔진</strong>은 안 나와요 — 그게 개발자 몫.</p>
+<h2 id="_7">데이터베이스 바꾸기</h2>
+<p><code>migrations/</code> 폴더에 <code>000N_이름.sql</code>로 새 파일을 넣고 <code>설치하기.bat</code>를 실행하면 자동 적용돼요.</p>
+<h2 id="pc">내 PC에서 시험</h2>
+<pre><code class="language-bash">echo NOTIFY_KEY=testkey &gt; .dev.vars
+npx wrangler d1 execute one-market --local --file schema.sql
+npx wrangler d1 migrations apply one-market --local
+npx wrangler dev
+</code></pre>
+<p>→ http://localhost:8787</p>
+</body></html>

@@ -1,0 +1,27 @@
+name = "one-market"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+# 화면 파일(public/)을 같은 주소로 서비스
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# 데이터베이스: `npx wrangler d1 create one-market` 실행 후 나온 database_id를 아래에 넣기
+[[d1_databases]]
+binding = "DB"
+database_name = "one-market"
+database_id = "여기에_database_id"
+
+# 답장 안 한 채팅 다시 알림 (1분마다 확인, 사람별 간격은 설정값대로)
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+# 알림 눌렀을 때 열릴 주소 (배포 후 나온 주소로 바꾸기)
+SITE_URL = ""
+
+# 비밀값 NOTIFY_KEY 는 여기 적지 말고: npx wrangler secret put NOTIFY_KEY
+
+# 개발자 동작 엔진 (글 올리기·끌올·삭제·동네인증 등)을 붙일 주소
+# ACTION_HOOK = "https://개발자서버/action"
